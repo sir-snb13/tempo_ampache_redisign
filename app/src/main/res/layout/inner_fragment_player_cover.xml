@@ -5,132 +5,59 @@
     android:layout_height="match_parent"
     android:paddingHorizontal="24dp">
 
-    <ImageView
+    <com.google.android.material.imageview.ShapeableImageView
         android:id="@+id/now_playing_song_cover_image_view"
         android:layout_width="0dp"
         android:layout_height="0dp"
+        android:scaleType="centerCrop"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintDimensionRatio="1:1"
-        app:layout_constraintTop_toTopOf="parent" />
+        app:layout_constraintTop_toTopOf="parent"
+        app:shapeAppearanceOverlay="@style/ShapeAppearance.Tempo.Cover" />
 
-    <Button
-        android:id="@+id/now_playing_tap_button"
-        style="@style/Widget.Material3.Button.TonalButton.Icon"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:layout_margin="16dp"
-        android:insetLeft="0dp"
-        android:insetTop="0dp"
-        android:insetRight="0dp"
-        android:insetBottom="0dp"
-        app:cornerRadius="64dp"
-        android:alpha="0.7"
-        app:icon="@drawable/ic_tap"
-        app:layout_constraintEnd_toEndOf="@+id/now_playing_song_cover_image_view"
-        app:layout_constraintBottom_toBottomOf="@+id/now_playing_song_cover_image_view" />
+    <androidx.constraintlayout.widget.Guideline
+        android:id="@+id/vertical_guideline"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        app:layout_constraintGuide_percent="0.50" />
 
-    <androidx.constraintlayout.widget.ConstraintLayout
-        android:id="@+id/now_playing_song_cover_button_group"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:animateLayoutChanges="true"
-        android:background="@drawable/gradient_player_cover_background_image"
+    <TextView
+        android:id="@+id/seek_rewind_indicator"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_m3_top_bar"
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="8dp"
+        android:text="-10s"
+        android:textColor="?attr/colorOnSurface"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        android:alpha="0"
         android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent">
+        app:layout_constraintBottom_toBottomOf="@id/now_playing_song_cover_image_view"
+        app:layout_constraintEnd_toStartOf="@id/vertical_guideline"
+        app:layout_constraintStart_toStartOf="@id/now_playing_song_cover_image_view"
+        app:layout_constraintTop_toTopOf="@id/now_playing_song_cover_image_view" />
 
-        <Button
-            android:id="@+id/inner_button_top_left"
-            style="@style/Widget.Material3.Button.TonalButton.Icon"
-            android:layout_width="52dp"
-            android:layout_height="52dp"
-            android:layout_margin="4dp"
-            android:insetLeft="0dp"
-            android:insetTop="0dp"
-            android:insetRight="0dp"
-            android:insetBottom="0dp"
-            app:cornerRadius="30dp"
-            app:icon="@drawable/ic_file_download"
-            app:layout_constraintBottom_toTopOf="@+id/horizontal_guideline"
-            app:layout_constraintEnd_toStartOf="@+id/vertical_guideline" />
+    <TextView
+        android:id="@+id/seek_forward_indicator"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_m3_top_bar"
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="8dp"
+        android:text="+10s"
+        android:textColor="?attr/colorOnSurface"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        android:alpha="0"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="@id/now_playing_song_cover_image_view"
+        app:layout_constraintEnd_toEndOf="@id/now_playing_song_cover_image_view"
+        app:layout_constraintStart_toEndOf="@id/vertical_guideline"
+        app:layout_constraintTop_toTopOf="@id/now_playing_song_cover_image_view" />
 
-        <Button
-            android:id="@+id/inner_button_top_right"
-            style="@style/Widget.Material3.Button.TonalButton.Icon"
-            android:layout_width="52dp"
-            android:layout_height="52dp"
-            android:layout_margin="4dp"
-            android:insetLeft="0dp"
-            android:insetTop="0dp"
-            android:insetRight="0dp"
-            android:insetBottom="0dp"
-            app:cornerRadius="30dp"
-            app:icon="@drawable/ic_playlist_add"
-            app:layout_constraintBottom_toTopOf="@+id/horizontal_guideline"
-            app:layout_constraintStart_toEndOf="@+id/vertical_guideline" />
-
-        <androidx.constraintlayout.widget.Guideline
-            android:id="@+id/horizontal_guideline"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            app:layout_constraintGuide_percent="0.50" />
-
-        <androidx.constraintlayout.widget.Guideline
-            android:id="@+id/vertical_guideline"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            app:layout_constraintGuide_percent="0.50" />
-
-        <Button
-            android:id="@+id/inner_button_bottom_left"
-            style="@style/Widget.Material3.Button.TonalButton.Icon"
-            android:layout_width="52dp"
-            android:layout_height="52dp"
-            android:layout_margin="4dp"
-            android:insetLeft="0dp"
-            android:insetTop="0dp"
-            android:insetRight="0dp"
-            android:insetBottom="0dp"
-            app:cornerRadius="30dp"
-            app:icon="@drawable/ic_mix_from_here"
-            app:layout_constraintEnd_toStartOf="@+id/vertical_guideline"
-            app:layout_constraintTop_toBottomOf="@+id/horizontal_guideline" />
-
-        <Button
-            android:id="@+id/inner_button_bottom_right"
-            style="@style/Widget.Material3.Button.TonalButton.Icon"
-            android:layout_width="52dp"
-            android:layout_height="52dp"
-            android:layout_margin="4dp"
-            android:insetLeft="0dp"
-            android:insetTop="0dp"
-            android:insetRight="0dp"
-            android:insetBottom="0dp"
-            app:cornerRadius="30dp"
-            app:icon="@drawable/ic_bookmark"
-            app:layout_constraintStart_toEndOf="@+id/vertical_guideline"
-            app:layout_constraintTop_toBottomOf="@+id/horizontal_guideline" />
-
-        <Button
-            android:id="@+id/inner_button_bottom_right_alternative"
-            style="@style/Widget.Material3.Button.TonalButton.Icon"
-            android:layout_width="52dp"
-            android:layout_height="52dp"
-            android:layout_margin="4dp"
-            android:insetLeft="0dp"
-            android:insetTop="0dp"
-            android:insetRight="0dp"
-            android:insetBottom="0dp"
-            app:cornerRadius="30dp"
-            app:icon="@drawable/ic_lyrics"
-            app:layout_constraintStart_toEndOf="@+id/vertical_guideline"
-            app:layout_constraintTop_toBottomOf="@+id/horizontal_guideline" />
-
-    </androidx.constraintlayout.widget.ConstraintLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>

@@ -108,13 +108,22 @@ public class PlaylistRepository {
     }
 
     public void updatePlaylist(String playlistId, String name, ArrayList<String> songsId) {
+        if (!App.getSubsonicClientInstance(false).isAmpache()) {
+            // Subsonic createPlaylist with playlistId replaces songs atomically without deleting the playlist
+            createPlaylist(playlistId, name, songsId);
+            return;
+        }
         App.getSubsonicClientInstance(false)
                 .getPlaylistClient()
                 .deletePlaylist(playlistId)
                 .enqueue(new Callback<ApiResponse>() {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
-                        createPlaylist(null, name, songsId);
+                        if (response.isSuccessful() && response.body() != null
+                                && response.body().getSubsonicResponse() != null
+                                && response.body().getSubsonicResponse().getError() == null) {
+                            createPlaylist(null, name, songsId);
+                        }
                     }
 
                     @Override

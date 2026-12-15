@@ -26,20 +26,20 @@ public class Subsonic {
     private final Version apiVersion = API_MAX_VERSION;
     private final SubsonicPreferences preferences;
 
-    private SystemClient systemClient;
-    private BrowsingClient browsingClient;
-    private MediaRetrievalClient mediaRetrievalClient;
-    private PlaylistClient playlistClient;
-    private SearchingClient searchingClient;
-    private AlbumSongListClient albumSongListClient;
-    private MediaAnnotationClient mediaAnnotationClient;
-    private PodcastClient podcastClient;
-    private MediaLibraryScanningClient mediaLibraryScanningClient;
-    private BookmarksClient bookmarksClient;
-    private InternetRadioClient internetRadioClient;
-    private SharingClient sharingClient;
-    private OpenClient openClient;
-    private AmpacheBackend ampacheBackend;
+    private volatile SystemClient systemClient;
+    private volatile BrowsingClient browsingClient;
+    private volatile MediaRetrievalClient mediaRetrievalClient;
+    private volatile PlaylistClient playlistClient;
+    private volatile SearchingClient searchingClient;
+    private volatile AlbumSongListClient albumSongListClient;
+    private volatile MediaAnnotationClient mediaAnnotationClient;
+    private volatile PodcastClient podcastClient;
+    private volatile MediaLibraryScanningClient mediaLibraryScanningClient;
+    private volatile BookmarksClient bookmarksClient;
+    private volatile InternetRadioClient internetRadioClient;
+    private volatile SharingClient sharingClient;
+    private volatile OpenClient openClient;
+    private volatile AmpacheBackend ampacheBackend;
 
     public Subsonic(SubsonicPreferences preferences) {
         this.preferences = preferences;
@@ -49,7 +49,7 @@ public class Subsonic {
         return preferences.getServerType() == ServerType.AMPACHE;
     }
 
-    public AmpacheBackend getAmpacheBackend() {
+    public synchronized AmpacheBackend getAmpacheBackend() {
         if (ampacheBackend == null) {
             ampacheBackend = new AmpacheBackend(preferences);
         }
@@ -60,91 +60,91 @@ public class Subsonic {
         return apiVersion;
     }
 
-    public SystemClient getSystemClient() {
+    public synchronized SystemClient getSystemClient() {
         if (systemClient == null) {
             systemClient = new SystemClient(this);
         }
         return systemClient;
     }
 
-    public BrowsingClient getBrowsingClient() {
+    public synchronized BrowsingClient getBrowsingClient() {
         if (browsingClient == null) {
             browsingClient = new BrowsingClient(this);
         }
         return browsingClient;
     }
 
-    public MediaRetrievalClient getMediaRetrievalClient() {
+    public synchronized MediaRetrievalClient getMediaRetrievalClient() {
         if (mediaRetrievalClient == null) {
             mediaRetrievalClient = new MediaRetrievalClient(this);
         }
         return mediaRetrievalClient;
     }
 
-    public PlaylistClient getPlaylistClient() {
+    public synchronized PlaylistClient getPlaylistClient() {
         if (playlistClient == null) {
             playlistClient = new PlaylistClient(this);
         }
         return playlistClient;
     }
 
-    public SearchingClient getSearchingClient() {
+    public synchronized SearchingClient getSearchingClient() {
         if (searchingClient == null) {
             searchingClient = new SearchingClient(this);
         }
         return searchingClient;
     }
 
-    public AlbumSongListClient getAlbumSongListClient() {
+    public synchronized AlbumSongListClient getAlbumSongListClient() {
         if (albumSongListClient == null) {
             albumSongListClient = new AlbumSongListClient(this);
         }
         return albumSongListClient;
     }
 
-    public MediaAnnotationClient getMediaAnnotationClient() {
+    public synchronized MediaAnnotationClient getMediaAnnotationClient() {
         if (mediaAnnotationClient == null) {
             mediaAnnotationClient = new MediaAnnotationClient(this);
         }
         return mediaAnnotationClient;
     }
 
-    public PodcastClient getPodcastClient() {
+    public synchronized PodcastClient getPodcastClient() {
         if (podcastClient == null) {
             podcastClient = new PodcastClient(this);
         }
         return podcastClient;
     }
 
-    public MediaLibraryScanningClient getMediaLibraryScanningClient() {
+    public synchronized MediaLibraryScanningClient getMediaLibraryScanningClient() {
         if (mediaLibraryScanningClient == null) {
             mediaLibraryScanningClient = new MediaLibraryScanningClient(this);
         }
         return mediaLibraryScanningClient;
     }
 
-    public BookmarksClient getBookmarksClient() {
+    public synchronized BookmarksClient getBookmarksClient() {
         if (bookmarksClient == null) {
             bookmarksClient = new BookmarksClient(this);
         }
         return bookmarksClient;
     }
 
-    public InternetRadioClient getInternetRadioClient() {
+    public synchronized InternetRadioClient getInternetRadioClient() {
         if (internetRadioClient == null) {
             internetRadioClient = new InternetRadioClient(this);
         }
         return internetRadioClient;
     }
 
-    public SharingClient getSharingClient() {
+    public synchronized SharingClient getSharingClient() {
         if (sharingClient == null) {
             sharingClient = new SharingClient(this);
         }
         return sharingClient;
     }
 
-    public OpenClient getOpenClient() {
+    public synchronized OpenClient getOpenClient() {
         if (openClient == null) {
             openClient = new OpenClient(this);
         }
@@ -152,20 +152,28 @@ public class Subsonic {
     }
 
     public String getUrl() {
-        String url = preferences.getServerUrl() + "/rest/";
+        String serverUrl = preferences.getServerUrl();
+        if (serverUrl == null || serverUrl.trim().isEmpty()) {
+            return "http://localhost/rest/";
+        }
+        String url = serverUrl.trim() + "/rest/";
         return url.replace("//rest", "/rest");
     }
 
     public Map<String, String> getParams() {
         Map<String, String> params = new HashMap<>();
-        params.put("u", preferences.getUsername());
+        if (preferences.getUsername() != null) {
+            params.put("u", preferences.getUsername());
+        }
 
-        if (preferences.getAuthentication().getPassword() != null)
-            params.put("p", preferences.getAuthentication().getPassword());
-        if (preferences.getAuthentication().getSalt() != null)
-            params.put("s", preferences.getAuthentication().getSalt());
-        if (preferences.getAuthentication().getToken() != null)
-            params.put("t", preferences.getAuthentication().getToken());
+        if (preferences.getAuthentication() != null) {
+            if (preferences.getAuthentication().getPassword() != null)
+                params.put("p", preferences.getAuthentication().getPassword());
+            if (preferences.getAuthentication().getSalt() != null)
+                params.put("s", preferences.getAuthentication().getSalt());
+            if (preferences.getAuthentication().getToken() != null)
+                params.put("t", preferences.getAuthentication().getToken());
+        }
 
         params.put("v", getApiVersion().getVersionString());
         params.put("c", preferences.getClientName());

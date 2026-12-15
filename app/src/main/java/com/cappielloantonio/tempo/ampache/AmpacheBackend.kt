@@ -335,6 +335,34 @@ class AmpacheBackend(preferences: SubsonicPreferences) {
         }
     }
 
+    fun getMostPlayedSongs(count: Int): Call<ApiResponse> = call {
+        val limit = if (count > 0) count else 25
+        var songDtos = try {
+            sessionManager.executeWithRetry { token ->
+                api.getSongStats(auth = token, type = "song", filter = "frequent", limit = limit)
+            }.songs.orEmpty()
+        } catch (_: Exception) {
+            emptyList()
+        }
+        if (songDtos.isEmpty()) {
+            songDtos = try {
+                sessionManager.executeWithRetry { token ->
+                    api.getSongStats(auth = token, type = "song", filter = "popular", limit = limit)
+                }.songs.orEmpty()
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+        val mapped = songDtos
+            .map { AmpacheMapper.toChild(it) }
+            .sortedByDescending { it.playCount ?: 0L }
+        AmpacheMapper.okResponse {
+            randomSongs = Songs().apply {
+                songs = mapped
+            }
+        }
+    }
+
     fun getSongsByGenre(genreName: String, count: Int, offset: Int): Call<ApiResponse> = call {
         val limit = if (count > 0) count else 50
         var genreId = genreNameToId[genreName.lowercase()]
@@ -467,7 +495,7 @@ class AmpacheBackend(preferences: SubsonicPreferences) {
         songIndexToRemove: ArrayList<Int>?
     ): Call<ApiResponse> = call {
         if (!name.isNullOrBlank()) {
-            sessionManager.executeWithRetry { token ->
+            val editResp = sessionManager.executeWithRetry { token ->
                 api.editPlaylist(
                     auth = token,
                     playlistId = playlistId,
@@ -475,12 +503,8 @@ class AmpacheBackend(preferences: SubsonicPreferences) {
                     type = if (isPublic) "public" else "private"
                 )
             }
-        }
-        if (!songIdToAdd.isNullOrEmpty()) {
-            for (songId in songIdToAdd) {
-                sessionManager.executeWithRetry { token ->
-                    api.addSongToPlaylist(auth = token, playlistId = playlistId, songId = songId)
-                }
+            if (editResp.error != null) {
+                return@call AmpacheMapper.errorResponse(editResp.error!!)
             }
         }
         if (!songIndexToRemove.isNullOrEmpty()) {
@@ -491,8 +515,21 @@ class AmpacheBackend(preferences: SubsonicPreferences) {
                 currentSongs.getOrNull(idx)?.id
             }
             for (songId in toRemoveIds) {
-                sessionManager.executeWithRetry { token ->
+                val removeResp = sessionManager.executeWithRetry { token ->
                     api.removeSongFromPlaylist(auth = token, playlistId = playlistId, songId = songId)
+                }
+                if (removeResp.error != null) {
+                    return@call AmpacheMapper.errorResponse(removeResp.error!!)
+                }
+            }
+        }
+        if (!songIdToAdd.isNullOrEmpty()) {
+            for (songId in songIdToAdd) {
+                val addResp = sessionManager.executeWithRetry { token ->
+                    api.addSongToPlaylist(auth = token, playlistId = playlistId, songId = songId)
+                }
+                if (addResp.error != null) {
+                    return@call AmpacheMapper.errorResponse(addResp.error!!)
                 }
             }
         }
@@ -555,27 +592,31 @@ class AmpacheBackend(preferences: SubsonicPreferences) {
     // region MediaAnnotation
     fun star(id: String?, albumId: String?, artistId: String?, flagValue: Int): Call<ApiResponse> = call {
         if (!id.isNullOrBlank()) {
-            sessionManager.executeWithRetry { token ->
+            val resp = sessionManager.executeWithRetry { token ->
                 api.flag(auth = token, type = "song", id = id, flag = flagValue)
             }
+            if (resp.error != null) return@call AmpacheMapper.errorResponse(resp.error!!)
         }
         if (!albumId.isNullOrBlank()) {
-            sessionManager.executeWithRetry { token ->
+            val resp = sessionManager.executeWithRetry { token ->
                 api.flag(auth = token, type = "album", id = albumId, flag = flagValue)
             }
+            if (resp.error != null) return@call AmpacheMapper.errorResponse(resp.error!!)
         }
         if (!artistId.isNullOrBlank()) {
-            sessionManager.executeWithRetry { token ->
+            val resp = sessionManager.executeWithRetry { token ->
                 api.flag(auth = token, type = "artist", id = artistId, flag = flagValue)
             }
+            if (resp.error != null) return@call AmpacheMapper.errorResponse(resp.error!!)
         }
         AmpacheMapper.okResponse()
     }
 
     fun setRating(id: String, rating: Int): Call<ApiResponse> = call {
-        sessionManager.executeWithRetry { token ->
+        val resp = sessionManager.executeWithRetry { token ->
             api.rate(auth = token, type = "song", id = id, rating = rating)
         }
+        if (resp.error != null) return@call AmpacheMapper.errorResponse(resp.error!!)
         AmpacheMapper.okResponse()
     }
 
@@ -583,9 +624,10 @@ class AmpacheBackend(preferences: SubsonicPreferences) {
     fun scrobble(id: String, submission: Boolean, playedAtMs: Long? = null): Call<ApiResponse> = call {
         if (submission) {
             val playSeconds = (playedAtMs ?: System.currentTimeMillis()) / 1000L
-            sessionManager.executeWithRetry { token ->
+            val resp = sessionManager.executeWithRetry { token ->
                 api.recordPlay(auth = token, songId = id, date = playSeconds)
             }
+            if (resp.error != null) return@call AmpacheMapper.errorResponse(resp.error!!)
         }
         AmpacheMapper.okResponse()
     }

@@ -10,8 +10,10 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.util.Log;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.OvershootInterpolator;
 
 import androidx.annotation.NonNull;
 import androidx.core.graphics.Insets;
@@ -231,6 +233,8 @@ public class MainActivity extends BaseActivity {
         bottomSheetBehavior.setDraggable(isDraggable);
     }
 
+    private int lastBottomSheetState = BottomSheetBehavior.STATE_HIDDEN;
+
     private final BottomSheetBehavior.BottomSheetCallback bottomSheetCallback =
             new BottomSheetBehavior.BottomSheetCallback() {
                 int navigationHeight;
@@ -244,6 +248,11 @@ public class MainActivity extends BaseActivity {
                             resetMusicSession();
                             break;
                         case BottomSheetBehavior.STATE_COLLAPSED:
+                            if (lastBottomSheetState == BottomSheetBehavior.STATE_EXPANDED) {
+                                view.performHapticFeedback(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                                        ? HapticFeedbackConstants.GESTURE_END
+                                        : HapticFeedbackConstants.VIRTUAL_KEY);
+                            }
                             bottomSheetBehavior.setDraggable(true);
                             if (playerBottomSheetFragment != null) {
                                 playerBottomSheetFragment.goBackToFirstPage();
@@ -253,6 +262,11 @@ public class MainActivity extends BaseActivity {
                             bind.bottomNavigation.setAlpha(1f);
                             break;
                         case BottomSheetBehavior.STATE_EXPANDED:
+                            if (lastBottomSheetState != BottomSheetBehavior.STATE_EXPANDED) {
+                                view.performHapticFeedback(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                                        ? HapticFeedbackConstants.GESTURE_END
+                                        : HapticFeedbackConstants.VIRTUAL_KEY);
+                            }
                             if (playerBottomSheetFragment != null) {
                                 animateBottomSheet(1f);
                             }
@@ -263,6 +277,12 @@ public class MainActivity extends BaseActivity {
                         case BottomSheetBehavior.STATE_SETTLING:
                         case BottomSheetBehavior.STATE_DRAGGING:
                             break;
+                    }
+
+                    if (state == BottomSheetBehavior.STATE_EXPANDED
+                            || state == BottomSheetBehavior.STATE_COLLAPSED
+                            || state == BottomSheetBehavior.STATE_HIDDEN) {
+                        lastBottomSheetState = state;
                     }
                 }
 
@@ -333,6 +353,22 @@ public class MainActivity extends BaseActivity {
         });
 
         NavigationUI.setupWithNavController(bottomNavigationView, navController);
+        bottomNavigationView.setOnItemSelectedListener(item -> {
+            bottomNavigationView.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            View itemView = bottomNavigationView.findViewById(item.getItemId());
+            if (itemView != null) {
+                itemView.animate().cancel();
+                itemView.setScaleX(0.88f);
+                itemView.setScaleY(0.88f);
+                itemView.animate()
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .setDuration(180)
+                        .setInterpolator(new OvershootInterpolator(2.2f))
+                        .start();
+            }
+            return NavigationUI.onNavDestinationSelected(item, navController);
+        });
     }
 
     public void setBottomNavigationBarVisibility(boolean visibility) {
@@ -367,11 +403,13 @@ public class MainActivity extends BaseActivity {
         setBottomNavigationBarVisibility(false);
         setBottomSheetVisibility(false);
 
-        if (Objects.requireNonNull(navController.getCurrentDestination()).getId() == R.id.landingFragment) {
+        if (navController.getCurrentDestination() == null) return;
+        int currentId = navController.getCurrentDestination().getId();
+        if (currentId == R.id.landingFragment) {
             navController.navigate(R.id.action_landingFragment_to_loginFragment);
-        } else if (Objects.requireNonNull(navController.getCurrentDestination()).getId() == R.id.settingsFragment) {
+        } else if (currentId == R.id.settingsFragment) {
             navController.navigate(R.id.action_settingsFragment_to_loginFragment);
-        } else if (Objects.requireNonNull(navController.getCurrentDestination()).getId() == R.id.homeFragment) {
+        } else if (currentId == R.id.homeFragment) {
             navController.navigate(R.id.action_homeFragment_to_loginFragment);
         }
     }
@@ -379,9 +417,11 @@ public class MainActivity extends BaseActivity {
     private void goToHome() {
         bottomNavigationView.setVisibility(View.VISIBLE);
 
-        if (Objects.requireNonNull(navController.getCurrentDestination()).getId() == R.id.landingFragment) {
+        if (navController.getCurrentDestination() == null) return;
+        int currentId = navController.getCurrentDestination().getId();
+        if (currentId == R.id.landingFragment) {
             navController.navigate(R.id.action_landingFragment_to_homeFragment);
-        } else if (Objects.requireNonNull(navController.getCurrentDestination()).getId() == R.id.loginFragment) {
+        } else if (currentId == R.id.loginFragment) {
             navController.navigate(R.id.action_loginFragment_to_homeFragment);
         }
     }
@@ -424,16 +464,24 @@ public class MainActivity extends BaseActivity {
     }
 
     private void resetViewModel() {
-        this.getViewModelStore().clear();
+        // Avoid calling getViewModelStore().clear() on an active Activity because it destroys NavControllerViewModel
     }
 
     // CONNECTION
     private void connectivityStatusReceiverManager(boolean isActive) {
         if (isActive) {
             IntentFilter filter = new IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION);
-            registerReceiver(connectivityStatusBroadcastReceiver, filter);
+            androidx.core.content.ContextCompat.registerReceiver(
+                    this,
+                    connectivityStatusBroadcastReceiver,
+                    filter,
+                    androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
+            );
         } else {
-            unregisterReceiver(connectivityStatusBroadcastReceiver);
+            try {
+                unregisterReceiver(connectivityStatusBroadcastReceiver);
+            } catch (IllegalArgumentException ignored) {
+            }
         }
     }
 
@@ -441,14 +489,19 @@ public class MainActivity extends BaseActivity {
         if (Preferences.getToken() == null) return;
 
         if (Preferences.isInUseServerAddressLocal()) {
-            mainViewModel.ping().observe(this, subsonicResponse -> {
-                if (subsonicResponse == null) {
-                    Preferences.setServerSwitchableTimer();
-                    Preferences.switchInUseServerAddress();
-                    App.refreshSubsonicClient();
-                    pingServer();
-                } else {
-                    Preferences.setOpenSubsonic(subsonicResponse.getOpenSubsonic() != null && subsonicResponse.getOpenSubsonic());
+            androidx.lifecycle.LiveData<com.cappielloantonio.tempo.subsonic.models.SubsonicResponse> pingLive = mainViewModel.ping();
+            pingLive.observe(this, new androidx.lifecycle.Observer<com.cappielloantonio.tempo.subsonic.models.SubsonicResponse>() {
+                @Override
+                public void onChanged(com.cappielloantonio.tempo.subsonic.models.SubsonicResponse subsonicResponse) {
+                    pingLive.removeObserver(this);
+                    if (subsonicResponse == null) {
+                        Preferences.setServerSwitchableTimer();
+                        Preferences.switchInUseServerAddress();
+                        App.refreshSubsonicClient();
+                        pingServer();
+                    } else {
+                        Preferences.setOpenSubsonic(subsonicResponse.getOpenSubsonic() != null && subsonicResponse.getOpenSubsonic());
+                    }
                 }
             });
         } else {
@@ -458,14 +511,21 @@ public class MainActivity extends BaseActivity {
                 App.refreshSubsonicClient();
                 pingServer();
             } else {
-                mainViewModel.ping().observe(this, subsonicResponse -> {
-                    if (subsonicResponse == null) {
-                        if (Preferences.showServerUnreachableDialog()) {
-                            ServerUnreachableDialog dialog = new ServerUnreachableDialog();
-                            dialog.show(getSupportFragmentManager(), null);
+                androidx.lifecycle.LiveData<com.cappielloantonio.tempo.subsonic.models.SubsonicResponse> pingLive = mainViewModel.ping();
+                pingLive.observe(this, new androidx.lifecycle.Observer<com.cappielloantonio.tempo.subsonic.models.SubsonicResponse>() {
+                    @Override
+                    public void onChanged(com.cappielloantonio.tempo.subsonic.models.SubsonicResponse subsonicResponse) {
+                        pingLive.removeObserver(this);
+                        if (subsonicResponse == null) {
+                            if (Preferences.showServerUnreachableDialog()
+                                    && !isFinishing()
+                                    && !getSupportFragmentManager().isStateSaved()) {
+                                ServerUnreachableDialog dialog = new ServerUnreachableDialog();
+                                dialog.show(getSupportFragmentManager(), null);
+                            }
+                        } else {
+                            Preferences.setOpenSubsonic(subsonicResponse.getOpenSubsonic() != null && subsonicResponse.getOpenSubsonic());
                         }
-                    } else {
-                        Preferences.setOpenSubsonic(subsonicResponse.getOpenSubsonic() != null && subsonicResponse.getOpenSubsonic());
                     }
                 });
             }

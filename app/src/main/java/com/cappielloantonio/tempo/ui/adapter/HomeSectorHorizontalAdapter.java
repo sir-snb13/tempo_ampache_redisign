@@ -36,8 +36,10 @@ public class HomeSectorHorizontalAdapter extends RecyclerView.Adapter<HomeSector
     public void onBindViewHolder(ViewHolder holder, int position) {
         HomeSector sector = sectors.get(position);
 
+        holder.item.homeSectorTitleCheckBox.setOnCheckedChangeListener(null);
         holder.item.homeSectorTitleCheckBox.setText(sector.getSectorTitle());
         holder.item.homeSectorTitleCheckBox.setChecked(sector.isVisible());
+        holder.item.homeSectorTitleCheckBox.setOnCheckedChangeListener((buttonView, isChecked) -> holder.onCheck(isChecked));
     }
 
     @Override
@@ -65,12 +67,13 @@ public class HomeSectorHorizontalAdapter extends RecyclerView.Adapter<HomeSector
             super(item.getRoot());
 
             this.item = item;
-
-            this.item.homeSectorTitleCheckBox.setOnCheckedChangeListener((buttonView, isChecked) -> onCheck(isChecked));
         }
 
         private void onCheck(boolean isChecked) {
-            sectors.get(getBindingAdapterPosition()).setVisible(isChecked);
+            int pos = getBindingAdapterPosition();
+            if (pos != RecyclerView.NO_POSITION && pos < sectors.size()) {
+                sectors.get(pos).setVisible(isChecked);
+            }
         }
     }
 }

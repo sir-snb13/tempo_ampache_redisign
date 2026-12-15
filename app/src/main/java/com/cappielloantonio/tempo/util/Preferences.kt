@@ -193,7 +193,8 @@ object Preferences {
 
     @JvmStatic
     fun isInUseServerAddressLocal(): Boolean {
-        return getInUseServerAddress() == getLocalAddress()
+        val local = getLocalAddress()
+        return !local.isNullOrBlank() && getInUseServerAddress() == local
     }
 
     @JvmStatic
@@ -246,17 +247,17 @@ object Preferences {
 
     @JvmStatic
     fun getImageCacheSize(): Int {
-        return App.getInstance().preferences.getString(IMAGE_CACHE_SIZE, "120")!!.toInt()
+        return App.getInstance().preferences.getString(IMAGE_CACHE_SIZE, "120")?.toIntOrNull() ?: 120
     }
 
     @JvmStatic
     fun getImageSize(): Int {
-        return App.getInstance().preferences.getString(IMAGE_SIZE, "600")!!.toInt()
+        return App.getInstance().preferences.getString(IMAGE_SIZE, "600")?.toIntOrNull() ?: 600
     }
 
     @JvmStatic
     fun getStreamingCacheSize(): Long {
-        return App.getInstance().preferences.getString(STREAMING_CACHE_SIZE, "128")!!.toLong()
+        return App.getInstance().preferences.getString(STREAMING_CACHE_SIZE, "128")?.toLongOrNull() ?: 128L
     }
 
     @JvmStatic

@@ -147,7 +147,7 @@ public class AutomotiveRepository {
 
         App.getSubsonicClientInstance(false)
                 .getAlbumSongListClient()
-                .getRandomSongs(100, null, null)
+                .getRandomSongs(count, null, null)
                 .enqueue(new Callback<ApiResponse>() {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
@@ -177,8 +177,9 @@ public class AutomotiveRepository {
 
     public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getRecentlyPlayedSongs(String server, int count) {
         final SettableFuture<LibraryResult<ImmutableList<MediaItem>>> listenableFuture = SettableFuture.create();
+        final androidx.lifecycle.LiveData<List<Chronology>> lastPlayedLiveData = chronologyDao.getLastPlayed(server, count);
 
-        chronologyDao.getLastPlayed(server, count).observeForever(new Observer<List<Chronology>>() {
+        lastPlayedLiveData.observeForever(new Observer<List<Chronology>>() {
             @Override
             public void onChanged(List<Chronology> chronology) {
                 if (chronology != null && !chronology.isEmpty()) {
@@ -195,7 +196,7 @@ public class AutomotiveRepository {
                     listenableFuture.set(LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE));
                 }
 
-                chronologyDao.getLastPlayed(server, count).removeObserver(this);
+                lastPlayedLiveData.removeObserver(this);
             }
         });
 
@@ -248,7 +249,7 @@ public class AutomotiveRepository {
 
                     @Override
                     public void onFailure(@NonNull Call<ApiResponse> call, @NonNull Throwable t) {
-
+                        listenableFuture.setException(t);
                     }
                 });
 

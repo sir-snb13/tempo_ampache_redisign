@@ -137,7 +137,7 @@
     <string name="home_title_starred_artists_see_all_button">Увидеть все</string>
     <string name="home_title_starred_tracks">★ Отмеченные треки</string>
     <string name="home_title_starred_tracks_see_all_button">Увидеть все</string>
-    <string name="home_title_top_songs">Ваши лучшие треки</string>
+    <string name="home_title_top_songs">Топ прослушиваний</string>
     <string name="home_option_reorganize">Реорганизовать</string>
     <string name="library_title_album">Альбомы</string>
     <string name="library_title_album_see_all_button">Увидеть все</string>
@@ -383,6 +383,7 @@
     <string name="track_info_dialog_title">Информация о треке</string>
     <string name="track_info_disc_number">Номер диска</string>
     <string name="track_info_duration">Продолжительность</string>
+    <string name="track_info_play_count">Прослушивания</string>
     <string name="track_info_genre">Жанр</string>
     <string name="track_info_path">Путь</string>
     <string name="track_info_size">Размер</string>

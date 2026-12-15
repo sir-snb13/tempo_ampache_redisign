@@ -474,12 +474,14 @@ object MediaBrowserTree {
                 val sessionMediaItem = automotiveRepository.getSessionMediaItem(it.mediaId)
 
                 if (sessionMediaItem != null) {
-                    var toAdd = automotiveRepository.getMetadatas(sessionMediaItem.timestamp!!)
-                    val index = toAdd.indexOfFirst { mediaItem -> mediaItem.mediaId == it.mediaId }
+                    val allItems = automotiveRepository.getMetadatas(sessionMediaItem.timestamp!!)
+                    val index = allItems.indexOfFirst { mediaItem -> mediaItem.mediaId == it.mediaId }
 
-                    toAdd = toAdd.subList(index, toAdd.size)
-
-                    updatedMediaItems.addAll(toAdd)
+                    if (index >= 0) {
+                        updatedMediaItems.addAll(allItems.subList(index, allItems.size))
+                    } else if (allItems.isNotEmpty()) {
+                        updatedMediaItems.addAll(allItems)
+                    }
                 }
             }
         }

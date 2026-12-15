@@ -141,7 +141,7 @@
     <string name="home_title_starred_artists_see_all_button">See all</string>
     <string name="home_title_starred_tracks">★ Starred tracks</string>
     <string name="home_title_starred_tracks_see_all_button">See all</string>
-    <string name="home_title_top_songs">Your top songs</string>
+    <string name="home_title_top_songs">Top listens</string>
     <string name="home_option_reorganize">Reorganize</string>
     <string name="label_dot_separator" translatable="false">•</string>
     <string name="label_placeholder" translatable="false">--</string>
@@ -351,7 +351,7 @@
     <string name="settings_title_transcoding_download">Transcoding Download</string>
     <string name="settings_title_ui">UI</string>
     <string name="settings_transcoded_download">Transcoded download</string>
-    <string name="settings_version_summary" translatable="false">3.1.0</string>
+    <string name="settings_version_summary" translatable="false">1.1</string>
     <string name="settings_version_title">Version</string>
     <string name="settings_wifi_only_summary">Ask for user confirmation before streaming over mobile network.</string>
     <string name="settings_wifi_only_title">Stream via Wi-Fi only alert</string>
@@ -404,6 +404,7 @@
     <string name="track_info_dialog_title">Track info</string>
     <string name="track_info_disc_number">Disc number</string>
     <string name="track_info_duration">Duration</string>
+    <string name="track_info_play_count">Play count</string>
     <string name="track_info_genre">Genre</string>
     <string name="track_info_path">Path</string>
     <string name="track_info_size">Size</string>

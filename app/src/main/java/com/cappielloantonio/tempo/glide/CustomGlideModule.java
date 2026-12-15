@@ -16,7 +16,7 @@ import com.cappielloantonio.tempo.util.Preferences;
 public class CustomGlideModule extends AppGlideModule {
     @Override
     public void applyOptions(@NonNull Context context, GlideBuilder builder) {
-        int diskCacheSize = Preferences.getImageCacheSize() * 1024 * 1024;
+        long diskCacheSize = (long) Preferences.getImageCacheSize() * 1024L * 1024L;
         builder.setDiskCache(new InternalCacheDiskCacheFactory(context, "cache", diskCacheSize));
         builder.setDefaultRequestOptions(new RequestOptions().format(DecodeFormat.PREFER_RGB_565));
     }

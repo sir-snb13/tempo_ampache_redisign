@@ -14,16 +14,18 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp">
 
-            <ImageView
+            <com.google.android.material.imageview.ShapeableImageView
                 android:id="@+id/track_cover_info_image_view"
                 android:layout_width="52dp"
                 android:layout_height="52dp"
                 android:layout_gravity="center"
                 android:layout_marginEnd="8dp"
+                android:scaleType="centerCrop"
                 app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintEnd_toStartOf="@+id/trak_title_info_text_view"
                 app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toTopOf="parent" />
+                app:layout_constraintTop_toTopOf="parent"
+                app:shapeAppearanceOverlay="@style/ShapeAppearance.Tempo.CoverSmall" />
 
             <TextView
                 android:id="@+id/trak_title_info_text_view"

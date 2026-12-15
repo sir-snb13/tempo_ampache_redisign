@@ -68,10 +68,7 @@ class AmpacheSessionManager(private val preferences: SubsonicPreferences) {
         private set
 
     init {
-        val logging = HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.BASIC
-        }
-        val okHttp = OkHttpClient.Builder()
+        val okHttpBuilder = OkHttpClient.Builder()
             .callTimeout(2, TimeUnit.MINUTES)
             .connectTimeout(20, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
@@ -82,8 +79,13 @@ class AmpacheSessionManager(private val preferences: SubsonicPreferences) {
                     .build()
                 chain.proceed(req)
             }
-            .addInterceptor(logging)
-            .build()
+        if (com.cappielloantonio.tempo.BuildConfig.DEBUG) {
+            val logging = HttpLoggingInterceptor().apply {
+                level = HttpLoggingInterceptor.Level.BASIC
+            }
+            okHttpBuilder.addInterceptor(logging)
+        }
+        val okHttp = okHttpBuilder.build()
 
         val gson = GsonBuilder().setLenient().create()
         val retrofit = Retrofit.Builder()
@@ -97,9 +99,12 @@ class AmpacheSessionManager(private val preferences: SubsonicPreferences) {
 
     @Synchronized
     @Throws(IOException::class)
-    fun ensureAuthToken(forceRefresh: Boolean = false): String {
+    fun ensureAuthToken(forceRefresh: Boolean = false, failedToken: String? = null): String {
         val current = authToken
         val now = System.currentTimeMillis()
+        if (forceRefresh && failedToken != null && !current.isNullOrBlank() && current != failedToken) {
+            return current
+        }
         if (!forceRefresh && !current.isNullOrBlank() && (sessionExpireMillis == 0L || now < sessionExpireMillis - 60_000L)) {
             return current
         }
@@ -115,7 +120,7 @@ class AmpacheSessionManager(private val preferences: SubsonicPreferences) {
             val timestamp = System.currentTimeMillis() / 1000L
             val passwordHash = sha256(rawPassword)
             val passphrase = sha256("$timestamp$passwordHash")
-            apiService.handshakeWithPassword(passphrase, username.lowercase(), timestamp).execute()
+            apiService.handshakeWithPassword(passphrase, username, timestamp).execute()
         }
 
         if (!response.isSuccessful) {
@@ -155,7 +160,7 @@ class AmpacheSessionManager(private val preferences: SubsonicPreferences) {
         var body = response.body() ?: throw IOException("Empty Ampache response")
         if (body.error?.errorCode == ERROR_CODE_SESSION_EXPIRED) {
             Log.d(TAG, "Ampache session expired (4701), re-authenticating...")
-            token = ensureAuthToken(true)
+            token = ensureAuthToken(true, failedToken = token)
             response = callFactory(token).execute()
             if (!response.isSuccessful) {
                 throw IOException("Ampache HTTP ${response.code()}")
@@ -232,7 +237,7 @@ class AmpacheSessionManager(private val preferences: SubsonicPreferences) {
         if (idOrUrl.startsWith("http://", ignoreCase = true) || idOrUrl.startsWith("https://", ignoreCase = true)) {
             val token = authToken
             if (!token.isNullOrBlank() && idOrUrl.contains("auth=")) {
-                return idOrUrl.replace(Regex("auth=[^&]+"), "auth=$token")
+                return idOrUrl.replace(Regex("auth=[^&]+"), "auth=" + Regex.escapeReplacement(token))
             }
             return idOrUrl
         }

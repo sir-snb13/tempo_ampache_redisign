@@ -100,6 +100,108 @@ public class SongRepository {
         return randomSongsSample;
     }
 
+    public MutableLiveData<List<Child>> getMostPlayedSongs(int count) {
+        MutableLiveData<List<Child>> mostPlayed = new MutableLiveData<>(Collections.emptyList());
+        com.cappielloantonio.tempo.subsonic.Subsonic subsonic = App.getSubsonicClientInstance(false);
+
+        if (subsonic.isAmpache()) {
+            subsonic.getAmpacheBackend().getMostPlayedSongs(count).enqueue(new Callback<ApiResponse>() {
+                @Override
+                public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
+                    if (response.isSuccessful() && response.body() != null
+                            && response.body().getSubsonicResponse().getRandomSongs() != null
+                            && response.body().getSubsonicResponse().getRandomSongs().getSongs() != null) {
+                        mostPlayed.setValue(response.body().getSubsonicResponse().getRandomSongs().getSongs());
+                    }
+                }
+
+                @Override
+                public void onFailure(@NonNull Call<ApiResponse> call, @NonNull Throwable t) {
+                }
+            });
+            return mostPlayed;
+        }
+
+        // For Subsonic/OpenSubsonic: pull songs from the user's most frequently played albums
+        subsonic.getAlbumSongListClient()
+                .getAlbumList2("frequent", 10, 0, null, null)
+                .enqueue(new Callback<ApiResponse>() {
+                    @Override
+                    public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
+                        if (!response.isSuccessful() || response.body() == null
+                                || response.body().getSubsonicResponse().getAlbumList2() == null
+                                || response.body().getSubsonicResponse().getAlbumList2().getAlbums() == null) {
+                            return;
+                        }
+                        List<com.cappielloantonio.tempo.subsonic.models.AlbumID3> albums =
+                                response.body().getSubsonicResponse().getAlbumList2().getAlbums();
+                        if (albums.isEmpty()) return;
+
+                        final List<Child> collected = Collections.synchronizedList(new ArrayList<>());
+                        final java.util.concurrent.atomic.AtomicInteger remaining = new java.util.concurrent.atomic.AtomicInteger(albums.size());
+
+                        for (com.cappielloantonio.tempo.subsonic.models.AlbumID3 album : albums) {
+                            if (album == null || album.getId() == null) {
+                                if (remaining.decrementAndGet() == 0) {
+                                    postSortedMostPlayed(collected, count, mostPlayed);
+                                }
+                                continue;
+                            }
+                            subsonic.getBrowsingClient().getAlbum(album.getId()).enqueue(new Callback<ApiResponse>() {
+                                @Override
+                                public void onResponse(@NonNull Call<ApiResponse> call2, @NonNull Response<ApiResponse> resp2) {
+                                    if (resp2.isSuccessful() && resp2.body() != null
+                                            && resp2.body().getSubsonicResponse().getAlbum() != null
+                                            && resp2.body().getSubsonicResponse().getAlbum().getSongs() != null) {
+                                        for (Child s : resp2.body().getSubsonicResponse().getAlbum().getSongs()) {
+                                            if (s != null && s.getPlayCount() != null && s.getPlayCount() > 0) {
+                                                collected.add(s);
+                                            }
+                                        }
+                                    }
+                                    if (remaining.decrementAndGet() == 0) {
+                                        postSortedMostPlayed(collected, count, mostPlayed);
+                                    }
+                                }
+
+                                @Override
+                                public void onFailure(@NonNull Call<ApiResponse> call2, @NonNull Throwable t2) {
+                                    if (remaining.decrementAndGet() == 0) {
+                                        postSortedMostPlayed(collected, count, mostPlayed);
+                                    }
+                                }
+                            });
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(@NonNull Call<ApiResponse> call, @NonNull Throwable t) {
+                    }
+                });
+
+        return mostPlayed;
+    }
+
+    private void postSortedMostPlayed(List<Child> collected, int count, MutableLiveData<List<Child>> target) {
+        java.util.LinkedHashMap<String, Child> dedup = new java.util.LinkedHashMap<>();
+        synchronized (collected) {
+            for (Child s : collected) {
+                if (s != null && s.getId() != null) {
+                    Child existing = dedup.get(s.getId());
+                    if (existing == null || (s.getPlayCount() != null && (existing.getPlayCount() == null || s.getPlayCount() > existing.getPlayCount()))) {
+                        dedup.put(s.getId(), s);
+                    }
+                }
+            }
+        }
+        List<Child> sorted = new ArrayList<>(dedup.values());
+        sorted.sort(java.util.Comparator.comparing(Child::getPlayCount, java.util.Comparator.nullsLast(java.util.Comparator.reverseOrder())));
+        if (count > 0 && sorted.size() > count) {
+            sorted = new ArrayList<>(sorted.subList(0, count));
+        }
+        target.postValue(sorted);
+    }
+
     public void scrobble(String id, boolean submission) {
         if (submission) {
             com.cappielloantonio.tempo.service.OfflineScrobbleManager.enqueuePlay(id);
@@ -163,6 +265,7 @@ public class SongRepository {
 
     public MutableLiveData<List<Child>> getSongsByGenres(ArrayList<String> genresId) {
         MutableLiveData<List<Child>> songsByGenre = new MutableLiveData<>();
+        List<Child> accumulated = new ArrayList<>();
 
         for (String id : genresId)
             App.getSubsonicClientInstance(false)
@@ -171,13 +274,13 @@ public class SongRepository {
                     .enqueue(new Callback<ApiResponse>() {
                         @Override
                         public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
-                            List<Child> songs = new ArrayList<>();
-
-                            if (response.isSuccessful() && response.body() != null && response.body().getSubsonicResponse().getSongsByGenre() != null) {
-                                songs.addAll(response.body().getSubsonicResponse().getSongsByGenre().getSongs());
+                            if (response.isSuccessful() && response.body() != null
+                                    && response.body().getSubsonicResponse() != null
+                                    && response.body().getSubsonicResponse().getSongsByGenre() != null
+                                    && response.body().getSubsonicResponse().getSongsByGenre().getSongs() != null) {
+                                accumulated.addAll(response.body().getSubsonicResponse().getSongsByGenre().getSongs());
+                                songsByGenre.setValue(new ArrayList<>(accumulated));
                             }
-
-                            songsByGenre.setValue(songs);
                         }
 
                         @Override

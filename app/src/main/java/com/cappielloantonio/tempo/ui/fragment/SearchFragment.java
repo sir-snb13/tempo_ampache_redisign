@@ -209,23 +209,29 @@ public class SearchFragment extends Fragment implements ClickCallback {
     }
 
     public void setSearchSuggestions(String query) {
-        searchViewModel.getSearchSuggestion(query).observe(getViewLifecycleOwner(), suggestions -> {
-            bind.searchViewSuggestionContainer.removeAllViews();
+        androidx.lifecycle.LiveData<java.util.List<String>> suggestionsLive = searchViewModel.getSearchSuggestion(query);
+        suggestionsLive.observe(getViewLifecycleOwner(), new androidx.lifecycle.Observer<java.util.List<String>>() {
+            @Override
+            public void onChanged(java.util.List<String> suggestions) {
+                suggestionsLive.removeObserver(this);
+                if (bind == null || suggestions == null) return;
+                bind.searchViewSuggestionContainer.removeAllViews();
 
-            for (String suggestion : suggestions) {
-                View view = LayoutInflater.from(bind.searchViewSuggestionContainer.getContext()).inflate(R.layout.item_search_suggestion, bind.searchViewSuggestionContainer, false);
+                for (String suggestion : suggestions) {
+                    View view = LayoutInflater.from(bind.searchViewSuggestionContainer.getContext()).inflate(R.layout.item_search_suggestion, bind.searchViewSuggestionContainer, false);
 
-                ImageView leadingImageView = view.findViewById(R.id.search_suggestion_icon);
-                TextView titleView = view.findViewById(R.id.search_suggestion_title);
-                ImageView tailingImageView = view.findViewById(R.id.search_suggestion_delete_icon);
+                    ImageView leadingImageView = view.findViewById(R.id.search_suggestion_icon);
+                    TextView titleView = view.findViewById(R.id.search_suggestion_title);
+                    ImageView tailingImageView = view.findViewById(R.id.search_suggestion_delete_icon);
 
-                leadingImageView.setImageDrawable(getResources().getDrawable(R.drawable.ic_search, null));
-                titleView.setText(suggestion);
-                tailingImageView.setVisibility(View.GONE);
+                    leadingImageView.setImageDrawable(getResources().getDrawable(R.drawable.ic_search, null));
+                    titleView.setText(suggestion);
+                    tailingImageView.setVisibility(View.GONE);
 
-                view.setOnClickListener(v -> search(suggestion));
+                    view.setOnClickListener(v -> search(suggestion));
 
-                bind.searchViewSuggestionContainer.addView(view);
+                    bind.searchViewSuggestionContainer.addView(view);
+                }
             }
         });
     }
@@ -238,8 +244,12 @@ public class SearchFragment extends Fragment implements ClickCallback {
     }
 
     private void performSearch(String query) {
-        searchViewModel.search3(query).observe(getViewLifecycleOwner(), result -> {
-            if (bind != null) {
+        androidx.lifecycle.LiveData<com.cappielloantonio.tempo.subsonic.models.SearchResult3> searchLive = searchViewModel.search3(query);
+        searchLive.observe(getViewLifecycleOwner(), new androidx.lifecycle.Observer<com.cappielloantonio.tempo.subsonic.models.SearchResult3>() {
+            @Override
+            public void onChanged(com.cappielloantonio.tempo.subsonic.models.SearchResult3 result) {
+                searchLive.removeObserver(this);
+                if (bind != null && result != null) {
                 if (result.getArtists() != null) {
                     bind.searchArtistSector.setVisibility(!result.getArtists().isEmpty() ? View.VISIBLE : View.GONE);
                     artistAdapter.setItems(result.getArtists());
@@ -263,6 +273,7 @@ public class SearchFragment extends Fragment implements ClickCallback {
                     songHorizontalAdapter.setItems(Collections.emptyList());
                     bind.searchSongSector.setVisibility(View.GONE);
                 }
+            }
             }
         });
 

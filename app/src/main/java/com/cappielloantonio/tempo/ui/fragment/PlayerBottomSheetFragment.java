@@ -85,14 +85,24 @@ public class PlayerBottomSheetFragment extends Fragment {
 
     @Override
     public void onStop() {
+        stopProgressBarHandler();
         releaseMediaBrowser();
         super.onStop();
     }
 
     @Override
     public void onDestroyView() {
+        stopProgressBarHandler();
         super.onDestroyView();
         bind = null;
+    }
+
+    private void stopProgressBarHandler() {
+        if (progressBarHandler != null && progressBarRunnable != null) {
+            progressBarHandler.removeCallbacks(progressBarRunnable);
+        }
+        progressBarHandler = null;
+        progressBarRunnable = null;
     }
 
     private void customizeBottomSheetBackground() {
@@ -120,26 +130,90 @@ public class PlayerBottomSheetFragment extends Fragment {
 
     private void customizeBottomSheetAction() {
         View header = bind.playerHeaderLayout.getRoot();
+        final float density = header.getResources().getDisplayMetrics().density;
+        final float horizontalSwipeThreshold = 48f * density;
+        final float touchSlop = android.view.ViewConfiguration.get(header.getContext()).getScaledTouchSlop();
+
         header.setOnClickListener(view -> ((MainActivity) requireActivity()).expandBottomSheet());
         header.setOnTouchListener(new View.OnTouchListener() {
             private float downY = 0f;
             private float downX = 0f;
+            private boolean isHorizontalSwipe = false;
 
             @Override
             public boolean onTouch(View v, android.view.MotionEvent e) {
-                if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
-                    downY = e.getRawY();
-                    downX = e.getRawX();
-                } else if (e.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
-                    float dy = e.getRawY() - downY;
-                    float dx = Math.abs(e.getRawX() - downX);
-                    if (dy < -60f && Math.abs(dy) > dx && getActivity() instanceof MainActivity) {
-                        ((MainActivity) getActivity()).expandBottomSheet();
+                switch (e.getActionMasked()) {
+                    case android.view.MotionEvent.ACTION_DOWN:
+                        downY = e.getRawY();
+                        downX = e.getRawX();
+                        isHorizontalSwipe = false;
+                        break;
+
+                    case android.view.MotionEvent.ACTION_MOVE: {
+                        float dx = e.getRawX() - downX;
+                        float dy = e.getRawY() - downY;
+                        if (!isHorizontalSwipe && Math.abs(dx) > touchSlop && Math.abs(dx) > Math.abs(dy) * 1.2f) {
+                            isHorizontalSwipe = true;
+                            if (v.getParent() != null) {
+                                v.getParent().requestDisallowInterceptTouchEvent(true);
+                            }
+                        }
+                        break;
                     }
+
+                    case android.view.MotionEvent.ACTION_UP: {
+                        float dx = e.getRawX() - downX;
+                        float dy = e.getRawY() - downY;
+                        if (v.getParent() != null) {
+                            v.getParent().requestDisallowInterceptTouchEvent(false);
+                        }
+
+                        boolean isExpanded = getActivity() instanceof MainActivity
+                                && ((MainActivity) getActivity()).isBottomSheetExpanded();
+
+                        if (!isExpanded && Math.abs(dx) >= horizontalSwipeThreshold && Math.abs(dx) > Math.abs(dy) * 1.2f) {
+                            skipTrackFromMiniPlayer(dx < 0f);
+                            isHorizontalSwipe = false;
+                            return true;
+                        }
+
+                        isHorizontalSwipe = false;
+                        if (dy < -60f && Math.abs(dy) > Math.abs(dx) && getActivity() instanceof MainActivity) {
+                            ((MainActivity) getActivity()).expandBottomSheet();
+                            return true;
+                        }
+                        break;
+                    }
+
+                    case android.view.MotionEvent.ACTION_CANCEL:
+                        isHorizontalSwipe = false;
+                        if (v.getParent() != null) {
+                            v.getParent().requestDisallowInterceptTouchEvent(false);
+                        }
+                        break;
                 }
                 return false;
             }
         });
+    }
+
+    private void skipTrackFromMiniPlayer(boolean next) {
+        if (mediaBrowserListenableFuture == null || !isAdded()) return;
+        mediaBrowserListenableFuture.addListener(() -> {
+            try {
+                if (mediaBrowserListenableFuture.isDone() && !mediaBrowserListenableFuture.isCancelled()) {
+                    MediaBrowser browser = mediaBrowserListenableFuture.get();
+                    if (browser != null) {
+                        if (next && browser.hasNextMediaItem()) {
+                            browser.seekToNext();
+                        } else if (!next && browser.hasPreviousMediaItem()) {
+                            browser.seekToPrevious();
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }, androidx.core.content.ContextCompat.getMainExecutor(requireContext()));
     }
 
     private void initViewPager() {
@@ -383,31 +457,35 @@ public class PlayerBottomSheetFragment extends Fragment {
     }
 
     private void defineProgressBarHandler(MediaBrowser mediaBrowser) {
-        progressBarHandler = new Handler();
+        stopProgressBarHandler();
+        progressBarHandler = new Handler(android.os.Looper.getMainLooper());
         progressBarRunnable = () -> {
-            setProgress(mediaBrowser);
-            progressBarHandler.postDelayed(progressBarRunnable, 1000);
+            if (bind != null && progressBarHandler != null) {
+                setProgress(mediaBrowser);
+                progressBarHandler.postDelayed(progressBarRunnable, 1000);
+            }
         };
     }
 
     private void runProgressBarHandler(boolean isPlaying) {
+        if (progressBarHandler == null || progressBarRunnable == null) return;
+        progressBarHandler.removeCallbacks(progressBarRunnable);
         if (isPlaying) {
             progressBarHandler.postDelayed(progressBarRunnable, 1000);
-        } else {
-            progressBarHandler.removeCallbacks(progressBarRunnable);
         }
     }
 
     private void setHeaderBookmarksButton() {
         if (Preferences.isSyncronizationEnabled()) {
-            playerBottomSheetViewModel.getPlayQueue().observeForever(new Observer<PlayQueue>() {
+            androidx.lifecycle.LiveData<PlayQueue> playQueueLiveData = playerBottomSheetViewModel.getPlayQueue();
+            playQueueLiveData.observe(getViewLifecycleOwner(), new Observer<PlayQueue>() {
                 @Override
                 public void onChanged(PlayQueue playQueue) {
-                    playerBottomSheetViewModel.getPlayQueue().removeObserver(this);
+                    playQueueLiveData.removeObserver(this);
 
                     if (bind == null) return;
 
-                    if (playQueue != null && !playQueue.getEntries().isEmpty()) {
+                    if (playQueue != null && playQueue.getEntries() != null && !playQueue.getEntries().isEmpty()) {
                         int index = IntStream.range(0, playQueue.getEntries().size()).filter(ix -> playQueue.getEntries().get(ix).getId().equals(playQueue.getCurrent())).findFirst().orElse(-1);
 
                         if (index != -1) {

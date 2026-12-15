@@ -168,7 +168,8 @@ public class MappingUtil {
 
     public static MediaItem mapMediaItem(PodcastEpisode podcastEpisode) {
         Uri uri = getUri(podcastEpisode);
-        Uri artworkUri = Uri.parse(CustomGlideRequest.createUrl(podcastEpisode.getCoverArtId(), Preferences.getImageSize()));
+        String coverArtUrl = CustomGlideRequest.createUrl(podcastEpisode.getCoverArtId(), Preferences.getImageSize());
+        Uri artworkUri = coverArtUrl != null ? Uri.parse(coverArtUrl) : Uri.EMPTY;
 
         Bundle bundle = new Bundle();
         bundle.putString("id", podcastEpisode.getId());
@@ -232,6 +233,8 @@ public class MappingUtil {
 
     private static Uri getDownloadUri(String id) {
         Download download = new DownloadRepository().getDownload(id);
-        return download != null && !download.getDownloadUri().isEmpty() ? Uri.parse(download.getDownloadUri()) : MusicUtil.getDownloadUri(id);
+        return download != null && download.getDownloadUri() != null && !download.getDownloadUri().isEmpty()
+                ? Uri.parse(download.getDownloadUri())
+                : MusicUtil.getDownloadUri(id);
     }
 }

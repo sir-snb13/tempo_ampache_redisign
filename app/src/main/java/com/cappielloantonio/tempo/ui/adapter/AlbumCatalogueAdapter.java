@@ -32,15 +32,17 @@ public class AlbumCatalogueAdapter extends RecyclerView.Adapter<AlbumCatalogueAd
         @Override
         protected FilterResults performFiltering(CharSequence constraint) {
             List<AlbumID3> filteredList = new ArrayList<>();
+            List<AlbumID3> snapshot = albumsFull != null ? new ArrayList<>(albumsFull) : Collections.emptyList();
 
             if (constraint == null || constraint.length() == 0) {
-                filteredList.addAll(albumsFull);
+                currentFilter = "";
+                filteredList.addAll(snapshot);
             } else {
                 String filterPattern = constraint.toString().toLowerCase().trim();
                 currentFilter = filterPattern;
 
-                for (AlbumID3 item : albumsFull) {
-                    if (item.getName().toLowerCase().contains(filterPattern)) {
+                for (AlbumID3 item : snapshot) {
+                    if (item != null && item.getName() != null && item.getName().toLowerCase().contains(filterPattern)) {
                         filteredList.add(item);
                     }
                 }

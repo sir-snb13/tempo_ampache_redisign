@@ -61,6 +61,11 @@ public class HomeViewModel extends AndroidViewModel {
     private final MutableLiveData<List<AlbumID3>> recentlyAddedAlbumSample = new MutableLiveData<>(null);
 
     private final MutableLiveData<List<Chronology>> thisGridTopSong = new MutableLiveData<>(null);
+    private final MutableLiveData<List<Child>> topListens = new MutableLiveData<>(null);
+    private List<Chronology> latestChronologies = Collections.emptyList();
+    private List<Child> latestStarredForTop = Collections.emptyList();
+    private List<Child> latestServerMostPlayed = Collections.emptyList();
+    private boolean topListensInitialized = false;
     private final MutableLiveData<List<Child>> mediaInstantMix = new MutableLiveData<>(null);
     private final MutableLiveData<List<Child>> artistInstantMix = new MutableLiveData<>(null);
     private final MutableLiveData<List<Child>> artistBestOf = new MutableLiveData<>(null);
@@ -107,8 +112,77 @@ public class HomeViewModel extends AndroidViewModel {
         cal.set(Calendar.WEEK_OF_YEAR, currentWeek - 1);
         long end = cal.getTimeInMillis();
 
-        chronologyRepository.getChronology(server, start, end).observe(owner, thisGridTopSong::postValue);
+        chronologyRepository.getChronology(server, start, end).observe(owner, chronologies -> {
+            thisGridTopSong.postValue(chronologies);
+            latestChronologies = chronologies != null ? chronologies : Collections.emptyList();
+            rebuildTopListens();
+        });
         return thisGridTopSong;
+    }
+
+    public LiveData<List<Child>> getTopListens(LifecycleOwner owner) {
+        if (!topListensInitialized) {
+            topListensInitialized = true;
+            getChronologySample(owner);
+            songRepository.getMostPlayedSongs(25).observe(owner, songs -> {
+                latestServerMostPlayed = songs != null ? songs : Collections.emptyList();
+                rebuildTopListens();
+            });
+            songRepository.getStarredSongs(false, -1).observe(owner, songs -> {
+                latestStarredForTop = songs != null ? songs : Collections.emptyList();
+                rebuildTopListens();
+            });
+        }
+        return topListens;
+    }
+
+    private void rebuildTopListens() {
+        java.util.LinkedHashMap<String, Child> merged = new java.util.LinkedHashMap<>();
+
+        // 1. Server most-played songs first (fresh server playCount)
+        for (Child s : latestServerMostPlayed) {
+            if (s != null && s.getId() != null) {
+                merged.put(s.getId(), s);
+            }
+        }
+
+        // 2. Server starred songs with playCount > 0
+        for (Child s : latestStarredForTop) {
+            if (s != null && s.getId() != null && s.getPlayCount() != null && s.getPlayCount() > 0) {
+                Child existing = merged.get(s.getId());
+                if (existing == null || existing.getPlayCount() == null || s.getPlayCount() > existing.getPlayCount()) {
+                    merged.put(s.getId(), s);
+                }
+            }
+        }
+
+        // 3. Local chronology fallback (keep higher playCount if already present from server)
+        for (Chronology c : latestChronologies) {
+            if (c != null && c.getId() != null) {
+                Child existing = merged.get(c.getId());
+                if (existing == null) {
+                    merged.put(c.getId(), c);
+                } else if (c.getPlayCount() != null && (existing.getPlayCount() == null || c.getPlayCount() > existing.getPlayCount())) {
+                    merged.put(c.getId(), c);
+                }
+            }
+        }
+
+        List<Child> result = new ArrayList<>(merged.values());
+        boolean hasPlayCounts = false;
+        for (Child s : result) {
+            if (s != null && s.getPlayCount() != null && s.getPlayCount() > 0) {
+                hasPlayCounts = true;
+                break;
+            }
+        }
+        if (hasPlayCounts) {
+            result.sort(Comparator.comparing(Child::getPlayCount, Comparator.nullsLast(Comparator.reverseOrder())));
+        }
+        if (result.size() > 25) {
+            result = new ArrayList<>(result.subList(0, 25));
+        }
+        topListens.postValue(result);
     }
 
     public LiveData<List<AlbumID3>> getRecentlyReleasedAlbums(LifecycleOwner owner) {
@@ -282,7 +356,11 @@ public class HomeViewModel extends AndroidViewModel {
             end = cal.getTimeInMillis();
         }
 
-        chronologyRepository.getChronology(server, start, end).observe(owner, thisGridTopSong::postValue);
+        chronologyRepository.getChronology(server, start, end).observe(owner, chronologies -> {
+            thisGridTopSong.postValue(chronologies);
+            latestChronologies = chronologies != null ? chronologies : Collections.emptyList();
+            rebuildTopListens();
+        });
     }
 
     public void refreshDiscoverySongSample(LifecycleOwner owner) {

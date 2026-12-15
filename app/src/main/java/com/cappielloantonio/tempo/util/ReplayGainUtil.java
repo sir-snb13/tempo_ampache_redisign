@@ -102,7 +102,14 @@ public class ReplayGainUtil {
 
     private static Float parseReplayGainTag(Metadata.Entry entry) {
         try {
-            return Float.parseFloat(entry.toString().replaceAll("[^\\d.-]", ""));
+            String raw = entry.toString();
+            int eqIndex = raw.lastIndexOf('=');
+            String valuePart = eqIndex >= 0 ? raw.substring(eqIndex + 1) : raw;
+            java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("[-+]?\\d+(?:\\.\\d+)?").matcher(valuePart);
+            if (matcher.find()) {
+                return Float.parseFloat(matcher.group());
+            }
+            return 0f;
         } catch (NumberFormatException exception) {
             return 0f;
         }

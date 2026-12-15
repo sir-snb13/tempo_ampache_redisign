@@ -82,18 +82,20 @@ open class MediaLibrarySessionCallback(
     ): ListenableFuture<SessionResult> {
         if (CUSTOM_COMMAND_TOGGLE_SHUFFLE_MODE_ON == customCommand.customAction) {
             session.player.shuffleModeEnabled = true
-            session.setCustomLayout(
-                session.mediaNotificationControllerInfo!!,
-                ImmutableList.of(customLayoutCommandButtons[1])
-            )
+            val layout = ImmutableList.of(customLayoutCommandButtons[1])
+            session.mediaNotificationControllerInfo?.let { session.setCustomLayout(it, layout) }
+            if (controller != session.mediaNotificationControllerInfo) {
+                session.setCustomLayout(controller, layout)
+            }
 
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         } else if (CUSTOM_COMMAND_TOGGLE_SHUFFLE_MODE_OFF == customCommand.customAction) {
             session.player.shuffleModeEnabled = false
-            session.setCustomLayout(
-                session.mediaNotificationControllerInfo!!,
-                ImmutableList.of(customLayoutCommandButtons[0])
-            )
+            val layout = ImmutableList.of(customLayoutCommandButtons[0])
+            session.mediaNotificationControllerInfo?.let { session.setCustomLayout(it, layout) }
+            if (controller != session.mediaNotificationControllerInfo) {
+                session.setCustomLayout(controller, layout)
+            }
 
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }

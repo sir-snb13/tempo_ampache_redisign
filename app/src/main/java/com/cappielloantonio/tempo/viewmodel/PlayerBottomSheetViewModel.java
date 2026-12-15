@@ -56,7 +56,10 @@ public class PlayerBottomSheetViewModel extends AndroidViewModel {
     private final MutableLiveData<ArtistID3> liveArtist = new MutableLiveData<>(null);
     private final MutableLiveData<List<Child>> instantMix = new MutableLiveData<>(null);
     private boolean lyricsSyncState = true;
-    private String currentLyricsMediaId = null;
+    private volatile String currentLyricsMediaId = null;
+    private volatile String activeMediaId = null;
+    private volatile String activeAlbumId = null;
+    private volatile String activeArtistId = null;
 
 
     public PlayerBottomSheetViewModel(@NonNull Application application) {
@@ -168,10 +171,16 @@ public class PlayerBottomSheetViewModel extends AndroidViewModel {
         if (mediaType != null) {
             switch (mediaType) {
                 case Constants.MEDIA_TYPE_MUSIC:
-                    songRepository.getSong(mediaId).observe(owner, liveMedia::postValue);
+                    activeMediaId = mediaId;
+                    songRepository.getSong(mediaId).observe(owner, song -> {
+                        if (mediaId != null && mediaId.equals(activeMediaId)) {
+                            liveMedia.postValue(song);
+                        }
+                    });
                     descriptionLiveData.postValue(null);
                     break;
                 case Constants.MEDIA_TYPE_PODCAST:
+                    activeMediaId = null;
                     liveMedia.postValue(null);
                     break;
             }
@@ -186,9 +195,15 @@ public class PlayerBottomSheetViewModel extends AndroidViewModel {
         if (mediaType != null) {
             switch (mediaType) {
                 case Constants.MEDIA_TYPE_MUSIC:
-                    albumRepository.getAlbum(AlbumId).observe(owner, liveAlbum::postValue);
+                    activeAlbumId = AlbumId;
+                    albumRepository.getAlbum(AlbumId).observe(owner, album -> {
+                        if (AlbumId != null && AlbumId.equals(activeAlbumId)) {
+                            liveAlbum.postValue(album);
+                        }
+                    });
                     break;
                 case Constants.MEDIA_TYPE_PODCAST:
+                    activeAlbumId = null;
                     liveAlbum.postValue(null);
                     break;
             }
@@ -203,9 +218,15 @@ public class PlayerBottomSheetViewModel extends AndroidViewModel {
         if (mediaType != null) {
             switch (mediaType) {
                 case Constants.MEDIA_TYPE_MUSIC:
-                    artistRepository.getArtist(ArtistId).observe(owner, liveArtist::postValue);
+                    activeArtistId = ArtistId;
+                    artistRepository.getArtist(ArtistId).observe(owner, artist -> {
+                        if (ArtistId != null && ArtistId.equals(activeArtistId)) {
+                            liveArtist.postValue(artist);
+                        }
+                    });
                     break;
                 case Constants.MEDIA_TYPE_PODCAST:
+                    activeArtistId = null;
                     liveArtist.postValue(null);
                     break;
             }

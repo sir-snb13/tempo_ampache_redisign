@@ -132,6 +132,8 @@ public final class ArtistCoverArtHelper {
                     public boolean onLoadFailed(@Nullable GlideException e, @Nullable Object model, @NonNull Target<Drawable> glideTarget, boolean isFirstResource) {
                         if (artistId != null && !artistId.isEmpty()) {
                             mainHandler.post(() -> {
+                                if (!target.isAttachedToWindow()) return;
+                                if (context instanceof android.app.Activity && ((android.app.Activity) context).isDestroyed()) return;
                                 if (artistId.equals(target.getTag(R.id.artist_cover_fallback_tag))) {
                                     loadFromArtistAlbums(context, artistId, target);
                                 }

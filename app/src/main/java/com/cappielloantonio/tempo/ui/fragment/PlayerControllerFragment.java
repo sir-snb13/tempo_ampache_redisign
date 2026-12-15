@@ -10,6 +10,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.ImageButton;
+import android.widget.PopupMenu;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.ToggleButton;
@@ -32,9 +33,11 @@ import androidx.viewpager2.widget.ViewPager2;
 
 import com.cappielloantonio.tempo.R;
 import com.cappielloantonio.tempo.databinding.InnerFragmentPlayerControllerBinding;
+import com.cappielloantonio.tempo.service.MediaManager;
 import com.cappielloantonio.tempo.service.MediaService;
 import com.cappielloantonio.tempo.subsonic.models.Child;
 import com.cappielloantonio.tempo.ui.activity.MainActivity;
+import com.cappielloantonio.tempo.ui.dialog.PlaylistChooserDialog;
 import com.cappielloantonio.tempo.ui.dialog.RatingDialog;
 import com.cappielloantonio.tempo.ui.dialog.TrackInfoDialog;
 import com.cappielloantonio.tempo.ui.fragment.pager.PlayerControllerHorizontalPager;
@@ -72,6 +75,10 @@ public class PlayerControllerFragment extends Fragment {
     private View playerDownloadContainer;
     private ImageButton playerDownloadButton;
     private CircularProgressIndicator playerDownloadProgress;
+    private androidx.constraintlayout.widget.Guideline coverLyricsGuideline;
+    private View[] transportControls;
+    private android.animation.ValueAnimator guidelineAnimator;
+    private boolean isLyricsMode = false;
     private Child currentSong;
     private final Handler downloadProgressHandler = new Handler(Looper.getMainLooper());
     private final Runnable downloadProgressRunnable = new Runnable() {
@@ -124,6 +131,10 @@ public class PlayerControllerFragment extends Fragment {
     @Override
     public void onDestroyView() {
         downloadProgressHandler.removeCallbacks(downloadProgressRunnable);
+        if (guidelineAnimator != null) {
+            guidelineAnimator.cancel();
+            guidelineAnimator = null;
+        }
         super.onDestroyView();
         bind = null;
     }
@@ -143,6 +154,19 @@ public class PlayerControllerFragment extends Fragment {
         playerDownloadContainer = bind.getRoot().findViewById(R.id.player_download_container);
         playerDownloadButton = bind.getRoot().findViewById(R.id.player_download_button);
         playerDownloadProgress = bind.getRoot().findViewById(R.id.player_download_progress);
+        coverLyricsGuideline = bind.getRoot().findViewById(R.id.guideline);
+        transportControls = new View[]{
+                playbackSpeedButton,
+                bind.getRoot().findViewById(R.id.exo_shuffle),
+                bind.getRoot().findViewById(R.id.exo_rew),
+                bind.getRoot().findViewById(R.id.exo_prev),
+                bind.getRoot().findViewById(R.id.exo_play_pause),
+                bind.getRoot().findViewById(R.id.exo_next),
+                bind.getRoot().findViewById(R.id.exo_ffwd),
+                bind.getRoot().findViewById(R.id.exo_repeat_toggle),
+                skipSilenceToggleButton,
+                playerQuickActionView
+        };
     }
 
     private void initQuickActionView() {
@@ -298,10 +322,60 @@ public class PlayerControllerFragment extends Fragment {
             playerMediaBitrate.setText("requested");
         }
 
-        playerTrackInfo.setOnClickListener(view -> {
-            TrackInfoDialog dialog = new TrackInfoDialog(mediaMetadata);
-            dialog.show(activity.getSupportFragmentManager(), null);
+        playerTrackInfo.setOnClickListener(view -> showTrackOptionsMenu(view, mediaMetadata));
+    }
+
+    private void showTrackOptionsMenu(@NonNull View anchor, @NonNull MediaMetadata mediaMetadata) {
+        if (getContext() == null || activity == null) return;
+
+        PopupMenu popup = new PopupMenu(requireContext(), anchor);
+        final int MENU_ADD_TO_PLAYLIST = 1;
+        final int MENU_TRACK_INFO = 2;
+        final int MENU_INSTANT_MIX = 3;
+        final int MENU_SAVE_QUEUE = 4;
+
+        if (currentSong != null) {
+            popup.getMenu().add(0, MENU_ADD_TO_PLAYLIST, 0, R.string.song_bottom_sheet_add_to_playlist);
+        }
+        popup.getMenu().add(0, MENU_TRACK_INFO, 1, R.string.track_info_dialog_title);
+        if (currentSong != null) {
+            popup.getMenu().add(0, MENU_INSTANT_MIX, 2, R.string.song_bottom_sheet_instant_mix);
+        }
+        if (Preferences.isSyncronizationEnabled()) {
+            popup.getMenu().add(0, MENU_SAVE_QUEUE, 3, R.string.settings_queue_syncing_title);
+        }
+
+        popup.setOnMenuItemClickListener(item -> {
+            int id = item.getItemId();
+            if (id == MENU_ADD_TO_PLAYLIST && currentSong != null) {
+                Bundle bundle = new Bundle();
+                bundle.putParcelable(Constants.TRACK_OBJECT, currentSong);
+
+                PlaylistChooserDialog dialog = new PlaylistChooserDialog();
+                dialog.setArguments(bundle);
+                dialog.show(activity.getSupportFragmentManager(), null);
+                return true;
+            } else if (id == MENU_TRACK_INFO) {
+                TrackInfoDialog dialog = new TrackInfoDialog(mediaMetadata);
+                dialog.show(activity.getSupportFragmentManager(), null);
+                return true;
+            } else if (id == MENU_INSTANT_MIX && currentSong != null) {
+                playerBottomSheetViewModel.getMediaInstantMix(getViewLifecycleOwner(), currentSong).observe(getViewLifecycleOwner(), media -> {
+                    if (media != null && !media.isEmpty()) {
+                        MediaManager.enqueue(mediaBrowserListenableFuture, media, true);
+                    }
+                });
+                return true;
+            } else if (id == MENU_SAVE_QUEUE) {
+                if (playerBottomSheetViewModel.savePlayQueue()) {
+                    Toast.makeText(requireContext(), "OK", Toast.LENGTH_SHORT).show();
+                }
+                return true;
+            }
+            return false;
         });
+
+        popup.show();
     }
 
     private void setMediaControllerUI(MediaBrowser mediaBrowser) {
@@ -384,6 +458,7 @@ public class PlayerControllerFragment extends Fragment {
             public void onPageSelected(int position) {
                 super.onPageSelected(position);
                 updateTabs.run();
+                setLyricsModeUi(position == 1, true);
 
                 PlayerBottomSheetFragment playerBottomSheetFragment = (PlayerBottomSheetFragment) requireActivity().getSupportFragmentManager().findFragmentByTag("PlayerBottomSheet");
 
@@ -396,6 +471,57 @@ public class PlayerControllerFragment extends Fragment {
                 }
             }
         });
+    }
+
+    private void setLyricsModeUi(boolean lyricsMode, boolean animate) {
+        if (bind == null || getContext() == null) return;
+        if (isLyricsMode == lyricsMode && animate) return;
+        isLyricsMode = lyricsMode;
+
+        float targetPercent = lyricsMode ? 0.77f : 0.575f;
+        float slideY = lyricsMode ? (180f * getResources().getDisplayMetrics().density) : 0f;
+        float targetAlpha = lyricsMode ? 0f : 1f;
+
+        if (coverLyricsGuideline != null) {
+            if (guidelineAnimator != null) {
+                guidelineAnimator.cancel();
+            }
+            ConstraintLayout.LayoutParams lp = (ConstraintLayout.LayoutParams) coverLyricsGuideline.getLayoutParams();
+            if (animate) {
+                guidelineAnimator = android.animation.ValueAnimator.ofFloat(lp.guidePercent, targetPercent);
+                guidelineAnimator.setDuration(260);
+                guidelineAnimator.setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f));
+                guidelineAnimator.addUpdateListener(anim -> {
+                    if (coverLyricsGuideline == null) return;
+                    ConstraintLayout.LayoutParams params = (ConstraintLayout.LayoutParams) coverLyricsGuideline.getLayoutParams();
+                    params.guidePercent = (float) anim.getAnimatedValue();
+                    coverLyricsGuideline.setLayoutParams(params);
+                });
+                guidelineAnimator.start();
+            } else {
+                lp.guidePercent = targetPercent;
+                coverLyricsGuideline.setLayoutParams(lp);
+            }
+        }
+
+        if (transportControls != null) {
+            for (View control : transportControls) {
+                if (control == null) continue;
+                control.animate().cancel();
+                control.setClickable(!lyricsMode);
+                if (animate) {
+                    control.animate()
+                            .translationY(slideY)
+                            .alpha(targetAlpha)
+                            .setDuration(240)
+                            .setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f))
+                            .start();
+                } else {
+                    control.setTranslationY(slideY);
+                    control.setAlpha(targetAlpha);
+                }
+            }
+        }
     }
 
     private void initMediaListenable() {
@@ -479,7 +605,7 @@ public class PlayerControllerFragment extends Fragment {
         });
 
         skipSilenceToggleButton.setOnClickListener(view -> {
-            Preferences.setSkipSilenceMode(!skipSilenceToggleButton.isChecked());
+            Preferences.setSkipSilenceMode(skipSilenceToggleButton.isChecked());
         });
     }
 

@@ -16,11 +16,11 @@ import com.cappielloantonio.tempo.subsonic.SubsonicPreferences;
 import com.cappielloantonio.tempo.util.Preferences;
 
 public class App extends Application {
-    private static App instance;
-    private static Context context;
-    private static Subsonic subsonic;
-    private static Github github;
-    private static SharedPreferences preferences;
+    private static volatile App instance;
+    private static volatile Context context;
+    private static volatile Subsonic subsonic;
+    private static volatile Github github;
+    private static volatile SharedPreferences preferences;
 
     @Override
     public void onCreate() {
@@ -30,51 +30,43 @@ public class App extends Application {
         String themePref = sharedPreferences.getString(Preferences.THEME, ThemeHelper.DEFAULT_MODE);
         ThemeHelper.applyTheme(themePref);
 
-        instance = new App();
+        instance = this;
         context = getApplicationContext();
         preferences = PreferenceManager.getDefaultSharedPreferences(context);
         com.cappielloantonio.tempo.service.OfflineScrobbleManager.init(context);
     }
 
     public static App getInstance() {
-        if (instance == null) {
-            instance = new App();
-        }
-
         return instance;
     }
 
     public static Context getContext() {
-        if (context == null) {
-            context = getInstance();
-        }
-
-        return context;
+        return context != null ? context : instance;
     }
 
-    public static Subsonic getSubsonicClientInstance(boolean override) {
+    public static synchronized Subsonic getSubsonicClientInstance(boolean override) {
         if (subsonic == null || override) {
             subsonic = getSubsonicClient();
         }
         return subsonic;
     }
 
-    public static Github getGithubClientInstance() {
+    public static synchronized Github getGithubClientInstance() {
         if (github == null) {
             github = new Github();
         }
         return github;
     }
 
-    public SharedPreferences getPreferences() {
+    public synchronized SharedPreferences getPreferences() {
         if (preferences == null) {
-            preferences = PreferenceManager.getDefaultSharedPreferences(context);
+            preferences = PreferenceManager.getDefaultSharedPreferences(getContext());
         }
 
         return preferences;
     }
 
-    public static void refreshSubsonicClient() {
+    public static synchronized void refreshSubsonicClient() {
         subsonic = getSubsonicClient();
     }
 

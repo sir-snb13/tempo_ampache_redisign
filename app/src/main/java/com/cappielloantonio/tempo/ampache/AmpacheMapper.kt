@@ -127,6 +127,9 @@ object AmpacheMapper {
             genre = dto.genre?.firstOrNull()?.name
             starred = if (AmpacheParseUtils.toBooleanFlag(dto.flag)) Date() else null
             userRating = AmpacheParseUtils.toIntOrNull(dto.rating) ?: 0
+            val directPlays = AmpacheParseUtils.toLongOrNull(dto.playCount) ?: 0L
+            val tracksPlays = dto.tracks?.sumOf { AmpacheParseUtils.toLongOrNull(it.playCount) ?: 0L } ?: 0L
+            playCount = if (directPlays > 0L) directPlays else tracksPlays
             musicBrainzId = dto.mbid
             genres = dto.genre?.mapNotNull { g ->
                 g.name?.let { ItemGenre().apply { name = it } }
@@ -149,6 +152,9 @@ object AmpacheMapper {
             genre = dto.genre?.firstOrNull()?.name
             starred = if (AmpacheParseUtils.toBooleanFlag(dto.flag)) Date() else null
             userRating = AmpacheParseUtils.toIntOrNull(dto.rating) ?: 0
+            val directPlays = AmpacheParseUtils.toLongOrNull(dto.playCount) ?: 0L
+            val tracksPlays = songs.sumOf { AmpacheParseUtils.toLongOrNull(it.playCount) ?: 0L }
+            playCount = if (directPlays > 0L) directPlays else tracksPlays
             musicBrainzId = dto.mbid
             this.songs = songs.map { toChild(it) }
         }

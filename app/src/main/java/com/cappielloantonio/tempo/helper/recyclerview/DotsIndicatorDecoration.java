@@ -19,13 +19,19 @@ public class DotsIndicatorDecoration extends RecyclerView.ItemDecoration {
     private final int indicatorHeight;
     private final int indicatorItemPadding;
     private final int radius;
+    private final int itemsPerPage;
 
     private final Paint inactivePaint = new Paint();
     private final Paint activePaint = new Paint();
 
     public DotsIndicatorDecoration(int radius, int padding, int indicatorHeight, @ColorInt int colorInactive, @ColorInt int colorActive) {
+        this(radius, padding, indicatorHeight, colorInactive, colorActive, 5);
+    }
+
+    public DotsIndicatorDecoration(int radius, int padding, int indicatorHeight, @ColorInt int colorInactive, @ColorInt int colorActive, int itemsPerPage) {
         float strokeWidth = Resources.getSystem().getDisplayMetrics().density * 1;
         this.radius = radius;
+        this.itemsPerPage = Math.max(1, itemsPerPage);
 
         inactivePaint.setStrokeCap(Paint.Cap.ROUND);
         inactivePaint.setStrokeWidth(strokeWidth);
@@ -49,7 +55,7 @@ public class DotsIndicatorDecoration extends RecyclerView.ItemDecoration {
 
         if (parent.getAdapter() == null) return;
 
-        int itemCount = (int) Math.ceil((double) parent.getAdapter().getItemCount() / 5);
+        int itemCount = (int) Math.ceil((double) parent.getAdapter().getItemCount() / itemsPerPage);
 
         if (itemCount <= 1) {
             return;
@@ -61,8 +67,11 @@ public class DotsIndicatorDecoration extends RecyclerView.ItemDecoration {
         float indicatorTotalWidth = totalLength + paddingBetweenItems;
         float indicatorStartX = (parent.getWidth() - indicatorTotalWidth) / 2f;
 
-        // center vertically in the allotted space
-        float indicatorPosY = parent.getHeight() - indicatorHeight - (float) indicatorItemPadding / 4;
+        // center vertically in the bottom padding band below items
+        float bottomPadding = parent.getPaddingBottom();
+        float indicatorPosY = bottomPadding > 0
+                ? parent.getHeight() - bottomPadding / 2f
+                : parent.getHeight() - indicatorHeight / 2f;
 
         drawInactiveDots(c, indicatorStartX, indicatorPosY, itemCount);
 
@@ -104,13 +113,12 @@ public class DotsIndicatorDecoration extends RecyclerView.ItemDecoration {
     private void drawActiveDot(Canvas c, float indicatorStartX, float indicatorPosY, int highlightPosition) {
         // width of item indicator including padding
         final float itemWidth = this.radius * 2 + indicatorItemPadding;
-        float highlightStart = (float) Math.ceil(indicatorStartX + radius + itemWidth * highlightPosition / 5);
+        float highlightStart = (float) Math.ceil(indicatorStartX + radius + itemWidth * highlightPosition / itemsPerPage);
         c.drawCircle(highlightStart, indicatorPosY, radius, activePaint);
     }
 
     @Override
     public void getItemOffsets(@NotNull Rect outRect, @NotNull View view, @NotNull RecyclerView parent, @NotNull RecyclerView.State state) {
         super.getItemOffsets(outRect, view, parent, state);
-        outRect.bottom = indicatorHeight;
     }
 }

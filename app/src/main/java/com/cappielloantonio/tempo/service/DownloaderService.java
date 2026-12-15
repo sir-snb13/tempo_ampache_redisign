@@ -24,6 +24,7 @@ public class DownloaderService extends androidx.media3.exoplayer.offline.Downloa
 
     private static final int JOB_ID = 1;
     private static final int FOREGROUND_NOTIFICATION_ID = 1;
+    private static volatile boolean listenerRegistered = false;
 
     public DownloaderService() {
         super(FOREGROUND_NOTIFICATION_ID, DEFAULT_FOREGROUND_NOTIFICATION_UPDATE_INTERVAL, DownloadUtil.DOWNLOAD_NOTIFICATION_CHANNEL_ID, R.string.exo_download_notification_channel_name, 0);
@@ -34,8 +35,18 @@ public class DownloaderService extends androidx.media3.exoplayer.offline.Downloa
     protected DownloadManager getDownloadManager() {
         DownloadManager downloadManager = DownloadUtil.getDownloadManager(this);
         DownloadNotificationHelper downloadNotificationHelper = DownloadUtil.getDownloadNotificationHelper(this);
-        downloadManager.addListener(new TerminalStateNotificationHelper(this, downloadNotificationHelper, FOREGROUND_NOTIFICATION_ID + 1));
+        synchronized (DownloaderService.class) {
+            if (!listenerRegistered) {
+                downloadManager.addListener(new TerminalStateNotificationHelper(this, downloadNotificationHelper, FOREGROUND_NOTIFICATION_ID + 1));
+                listenerRegistered = true;
+            }
+        }
         return downloadManager;
+    }
+
+    @Override
+    public void onTimeout(int startId, int fgsType) {
+        stopSelf();
     }
 
     @NonNull

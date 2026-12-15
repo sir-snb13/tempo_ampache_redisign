@@ -199,6 +199,28 @@ public class MusicUtil {
         return getReadableDurationString(lenght, millis);
     }
 
+    private static final java.util.concurrent.ConcurrentHashMap<String, Long> albumPlayCountCache =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static void putCachedAlbumPlayCount(String albumId, long playCount) {
+        if (albumId != null && !albumId.isEmpty() && playCount > 0) {
+            albumPlayCountCache.put(albumId, playCount);
+        }
+    }
+
+    public static long resolveAlbumPlayCount(com.cappielloantonio.tempo.subsonic.models.AlbumID3 album) {
+        if (album == null) return 0L;
+        if (album.getPlayCount() != null && album.getPlayCount() > 0L) {
+            putCachedAlbumPlayCount(album.getId(), album.getPlayCount());
+            return album.getPlayCount();
+        }
+        if (album.getId() != null) {
+            Long cached = albumPlayCountCache.get(album.getId());
+            if (cached != null && cached > 0L) return cached;
+        }
+        return 0L;
+    }
+
     public static String getReadableAudioQualityString(Child child) {
         if (!Preferences.showAudioQuality() || child.getBitrate() == null) return "";
 
@@ -243,7 +265,7 @@ public class MusicUtil {
             return getReadableString(string)
                     .replaceAll("&#34;", "\"")
                     .replaceAll("&#39;", "'")
-                    .replaceAll("&amp;", "'")
+                    .replaceAll("&amp;", "&")
                     .replaceAll("<a\\s+([^>]+)>((?:.(?!</a>))*.)</a>", "");
         }
 
@@ -255,7 +277,7 @@ public class MusicUtil {
             return string
                     .replaceAll("&#34;", "\"")
                     .replaceAll("&#39;", "'")
-                    .replaceAll("&amp;", "'")
+                    .replaceAll("&amp;", "&")
                     .replaceAll("&#xA;", "\n");
         }
 
@@ -284,7 +306,14 @@ public class MusicUtil {
     }
 
     public static String passwordHexEncoding(String plainPassword) {
-        return "enc:" + plainPassword.chars().mapToObj(Integer::toHexString).collect(Collectors.joining());
+        if (plainPassword == null) return "enc:";
+        byte[] bytes = plainPassword.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        StringBuilder sb = new StringBuilder(4 + bytes.length * 2);
+        sb.append("enc:");
+        for (byte b : bytes) {
+            sb.append(String.format("%02x", b & 0xFF));
+        }
+        return sb.toString();
     }
 
     public static String getBitratePreference() {

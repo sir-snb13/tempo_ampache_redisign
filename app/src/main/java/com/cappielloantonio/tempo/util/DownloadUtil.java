@@ -231,19 +231,17 @@ public final class DownloadUtil {
 
     private static synchronized File getDownloadDirectory(Context context) {
         if (downloadDirectory == null) {
+            File[] dirs = context.getExternalFilesDirs(null);
+            File primary = (dirs != null && dirs.length > 0 && dirs[0] != null) ? dirs[0] : context.getFilesDir();
             if (Preferences.getDownloadStoragePreference() == 0) {
-                downloadDirectory = context.getExternalFilesDirs(null)[0];
-                if (downloadDirectory == null) {
-                    downloadDirectory = context.getFilesDir();
-                }
+                downloadDirectory = primary;
             } else {
-                try {
-                    downloadDirectory = context.getExternalFilesDirs(null)[1];
-                } catch (Exception exception) {
-                    downloadDirectory = context.getExternalFilesDirs(null)[0];
+                if (dirs != null && dirs.length > 1 && dirs[1] != null) {
+                    downloadDirectory = dirs[1];
+                } else {
+                    downloadDirectory = primary;
                     Preferences.setDownloadStoragePreference(0);
                 }
-
             }
         }
 

@@ -89,82 +89,46 @@ public class QueueRepository {
                 });
     }
 
+    private static final java.util.concurrent.ExecutorService QUEUE_EXECUTOR =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
+
     public void insert(Child media, boolean reset, int afterIndex) {
-        try {
-            List<Queue> mediaList = new ArrayList<>();
-
-            if (!reset) {
-                GetMediaThreadSafe getMediaThreadSafe = new GetMediaThreadSafe(queueDao);
-                Thread getMediaThread = new Thread(getMediaThreadSafe);
-                getMediaThread.start();
-                getMediaThread.join();
-
-                mediaList = getMediaThreadSafe.getMedia();
-            }
-
-            Queue queueItem = new Queue(media);
-            mediaList.add(afterIndex, queueItem);
-
+        if (media == null) return;
+        QUEUE_EXECUTOR.execute(() -> AppDatabase.getInstance().runInTransaction(() -> {
+            List<Queue> mediaList = reset ? new ArrayList<>() : new ArrayList<>(queueDao.getAllSimple());
+            int safeIndex = Math.max(0, Math.min(afterIndex, mediaList.size()));
+            mediaList.add(safeIndex, new Queue(media));
             for (int i = 0; i < mediaList.size(); i++) {
                 mediaList.get(i).setTrackOrder(i);
             }
-
-            Thread delete = new Thread(new DeleteAllThreadSafe(queueDao));
-            delete.start();
-            delete.join();
-
-            Thread insertAll = new Thread(new InsertAllThreadSafe(queueDao, mediaList));
-            insertAll.start();
-            insertAll.join();
-        } catch (InterruptedException e) {
-            e.printStackTrace();
-        }
+            queueDao.deleteAll();
+            queueDao.insertAll(mediaList);
+        }));
     }
 
     public void insertAll(List<Child> toAdd, boolean reset, int afterIndex) {
-        try {
-            List<Queue> media = new ArrayList<>();
-
-            if (!reset) {
-                GetMediaThreadSafe getMediaThreadSafe = new GetMediaThreadSafe(queueDao);
-                Thread getMediaThread = new Thread(getMediaThreadSafe);
-                getMediaThread.start();
-                getMediaThread.join();
-
-                media = getMediaThreadSafe.getMedia();
+        if (toAdd == null) return;
+        List<Child> snapshot = new ArrayList<>(toAdd);
+        QUEUE_EXECUTOR.execute(() -> AppDatabase.getInstance().runInTransaction(() -> {
+            List<Queue> media = reset ? new ArrayList<>() : new ArrayList<>(queueDao.getAllSimple());
+            int safeIndex = Math.max(0, Math.min(afterIndex, media.size()));
+            for (int i = 0; i < snapshot.size(); i++) {
+                media.add(safeIndex + i, new Queue(snapshot.get(i)));
             }
-
-            for (int i = 0; i < toAdd.size(); i++) {
-                Queue queueItem = new Queue(toAdd.get(i));
-                media.add(afterIndex + i, queueItem);
-            }
-
             for (int i = 0; i < media.size(); i++) {
                 media.get(i).setTrackOrder(i);
             }
-
-            Thread delete = new Thread(new DeleteAllThreadSafe(queueDao));
-            delete.start();
-            delete.join();
-
-            Thread insertAll = new Thread(new InsertAllThreadSafe(queueDao, media));
-            insertAll.start();
-            insertAll.join();
-        } catch (InterruptedException e) {
-            e.printStackTrace();
-        }
+            queueDao.deleteAll();
+            queueDao.insertAll(media);
+        }));
     }
 
     public void delete(int position) {
-        DeleteThreadSafe delete = new DeleteThreadSafe(queueDao, position);
-        Thread thread = new Thread(delete);
-        thread.start();
+        QUEUE_EXECUTOR.execute(new DeleteThreadSafe(queueDao, position));
     }
 
     public void deleteAll() {
-        DeleteAllThreadSafe deleteAll = new DeleteAllThreadSafe(queueDao);
-        Thread thread = new Thread(deleteAll);
-        thread.start();
+        QUEUE_EXECUTOR.execute(new DeleteAllThreadSafe(queueDao));
     }
 
     public int count() {
@@ -206,9 +170,11 @@ public class QueueRepository {
         try {
             thread.join();
             Queue lastMediaPlayed = getLastPlayedMediaThreadSafe.getQueueItem();
-            index = lastMediaPlayed.getTrackOrder();
+            if (lastMediaPlayed != null) {
+                index = lastMediaPlayed.getTrackOrder();
+            }
         } catch (InterruptedException e) {
-            e.printStackTrace();
+            Thread.currentThread().interrupt();
         }
 
         return index;
@@ -224,9 +190,11 @@ public class QueueRepository {
         try {
             thread.join();
             Queue lastMediaPlayed = getLastPlayedMediaThreadSafe.getQueueItem();
-            timestamp = lastMediaPlayed.getPlayingChanged();
+            if (lastMediaPlayed != null) {
+                timestamp = lastMediaPlayed.getPlayingChanged();
+            }
         } catch (InterruptedException e) {
-            e.printStackTrace();
+            Thread.currentThread().interrupt();
         }
 
         return timestamp;

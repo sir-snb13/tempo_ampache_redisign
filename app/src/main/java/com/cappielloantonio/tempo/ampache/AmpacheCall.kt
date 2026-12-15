@@ -22,12 +22,16 @@ class AmpacheCall<T>(
 ) : Call<T> {
 
     companion object {
-        private val executor: ExecutorService = Executors.newCachedThreadPool()
+        private val executor: ExecutorService = Executors.newFixedThreadPool(
+            Math.max(4, Runtime.getRuntime().availableProcessors())
+        )
         private val mainHandler = Handler(Looper.getMainLooper())
     }
 
     private val executed = AtomicBoolean(false)
     private val canceled = AtomicBoolean(false)
+    @Volatile
+    private var runningFuture: java.util.concurrent.Future<*>? = null
 
     private fun buildSyntheticRawResponse(): okhttp3.Response {
         val req = Request.Builder().url(requestUrl).build()
@@ -62,12 +66,12 @@ class AmpacheCall<T>(
         if (!executed.compareAndSet(false, true)) {
             throw IllegalStateException("Already executed.")
         }
-        executor.execute {
+        runningFuture = executor.submit {
             if (canceled.get()) {
                 mainHandler.post {
                     callback.onFailure(this@AmpacheCall, IOException("Canceled"))
                 }
-                return@execute
+                return@submit
             }
             try {
                 val result = task.call()
@@ -91,6 +95,7 @@ class AmpacheCall<T>(
 
     override fun cancel() {
         canceled.set(true)
+        runningFuture?.cancel(true)
     }
 
     override fun isCanceled(): Boolean = canceled.get()

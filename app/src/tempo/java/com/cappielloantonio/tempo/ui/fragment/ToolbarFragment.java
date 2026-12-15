@@ -1,6 +1,7 @@
 package com.cappielloantonio.tempo.ui.fragment;
 
 import android.os.Bundle;
+import android.view.HapticFeedbackConstants;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuInflater;
@@ -20,6 +21,7 @@ import com.cappielloantonio.tempo.R;
 import com.cappielloantonio.tempo.databinding.FragmentToolbarBinding;
 import com.cappielloantonio.tempo.ui.activity.MainActivity;
 import com.google.android.gms.cast.framework.CastButtonFactory;
+import com.google.android.material.appbar.AppBarLayout;
 
 @UnstableApi
 public class ToolbarFragment extends Fragment {
@@ -27,6 +29,8 @@ public class ToolbarFragment extends Fragment {
 
     private FragmentToolbarBinding bind;
     private MainActivity activity;
+    private AppBarLayout.OnOffsetChangedListener offsetChangedListener;
+    private boolean wasToolbarHidden = false;
 
     public ToolbarFragment() {
         // Required empty public constructor
@@ -52,16 +56,52 @@ public class ToolbarFragment extends Fragment {
         bind = FragmentToolbarBinding.inflate(inflater, container, false);
         View view = bind.getRoot();
 
-        int extraTop = (int) (8 * getResources().getDisplayMetrics().density);
-        ViewCompat.setOnApplyWindowInsetsListener(bind.toolbar, (v, windowInsets) -> {
+        final View toolbarView = bind.toolbar;
+        final int baseToolbarTopMargin = ((ViewGroup.MarginLayoutParams) toolbarView.getLayoutParams()).topMargin;
+        ViewCompat.setOnApplyWindowInsetsListener(bind.appbar, (v, windowInsets) -> {
             Insets bars = windowInsets.getInsets(WindowInsetsCompat.Type.statusBars());
-            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
-            params.topMargin = bars.top + extraTop;
-            v.setLayoutParams(params);
+            v.setPadding(v.getPaddingLeft(), 0, v.getPaddingRight(), 0);
+            ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) toolbarView.getLayoutParams();
+            int targetTopMargin = baseToolbarTopMargin + bars.top;
+            if (lp.topMargin != targetTopMargin) {
+                lp.topMargin = targetTopMargin;
+                toolbarView.setLayoutParams(lp);
+            }
             return windowInsets;
         });
+        ViewCompat.requestApplyInsets(bind.appbar);
+
+        offsetChangedListener = (appBarLayout, verticalOffset) -> {
+            int totalRange = appBarLayout.getTotalScrollRange();
+            if (totalRange <= 0) return;
+
+            float fraction = Math.min(1f, Math.abs(verticalOffset) / (float) totalRange);
+            float visibleFraction = 1f - fraction;
+            toolbarView.setAlpha(0.25f + 0.75f * visibleFraction);
+            float scale = 0.96f + 0.04f * visibleFraction;
+            toolbarView.setScaleX(scale);
+            toolbarView.setScaleY(scale);
+
+            if (fraction >= 0.95f) {
+                wasToolbarHidden = true;
+            } else if (wasToolbarHidden && fraction <= 0.15f) {
+                wasToolbarHidden = false;
+                toolbarView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            }
+        };
+        bind.appbar.addOnOffsetChangedListener(offsetChangedListener);
 
         return view;
+    }
+
+    @Override
+    public void onDestroyView() {
+        if (bind != null && offsetChangedListener != null) {
+            bind.appbar.removeOnOffsetChangedListener(offsetChangedListener);
+        }
+        offsetChangedListener = null;
+        super.onDestroyView();
+        bind = null;
     }
 
     @Override

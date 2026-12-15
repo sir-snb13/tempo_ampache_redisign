@@ -188,7 +188,22 @@ public class SongListPageFragment extends Fragment implements ClickCallback {
         bind.songListRecyclerView.setAdapter(songHorizontalAdapter);
         songListPageViewModel.getSongList().observe(getViewLifecycleOwner(), songs -> {
             isLoading = false;
-            List<Child> safeSongs = songs != null ? songs : Collections.emptyList();
+            List<Child> safeSongs = songs != null ? new java.util.ArrayList<>(songs) : Collections.emptyList();
+            if (!safeSongs.isEmpty()
+                    && !Constants.MEDIA_FROM_ALBUM.equals(songListPageViewModel.title)
+                    && !Constants.MEDIA_RECENTLY_PLAYED.equals(songListPageViewModel.title)
+                    && !Constants.MEDIA_RECENTLY_ADDED.equals(songListPageViewModel.title)) {
+                boolean hasPlayCounts = false;
+                for (Child s : safeSongs) {
+                    if (s != null && s.getPlayCount() != null && s.getPlayCount() > 0) {
+                        hasPlayCounts = true;
+                        break;
+                    }
+                }
+                if (hasPlayCounts) {
+                    safeSongs.sort(java.util.Comparator.comparing(Child::getPlayCount, java.util.Comparator.nullsLast(java.util.Comparator.reverseOrder())));
+                }
+            }
             songHorizontalAdapter.setItems(safeSongs);
             if (bind != null) {
                 setSongListPageSubtitle(safeSongs);
@@ -257,7 +272,10 @@ public class SongListPageFragment extends Fragment implements ClickCallback {
         popup.getMenuInflater().inflate(menuResource, popup.getMenu());
 
         popup.setOnMenuItemClickListener(menuItem -> {
-            if (menuItem.getItemId() == R.id.menu_song_sort_name) {
+            if (menuItem.getItemId() == R.id.menu_song_sort_most_played) {
+                songHorizontalAdapter.sort(Constants.MEDIA_MOST_PLAYED);
+                return true;
+            } else if (menuItem.getItemId() == R.id.menu_song_sort_name) {
                 songHorizontalAdapter.sort(Constants.MEDIA_BY_TITLE);
                 return true;
             } else if (menuItem.getItemId() == R.id.menu_song_sort_most_recently_starred) {

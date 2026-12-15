@@ -156,14 +156,12 @@ public class AlbumPageFragment extends Fragment implements ClickCallback {
                 bind.albumSongCountDurationTextview.setText(getString(R.string.album_page_tracks_count_and_duration, album.getSongCount(), album.getDuration() != null ? album.getDuration() / 60 : 0));
                 bind.albumGenresTextview.setText(album.getGenre());
 
-                if (album.getReleaseDate() != null && album.getOriginalReleaseDate() != null) {
+                if (album.getReleaseDate() != null || album.getOriginalReleaseDate() != null) {
                     bind.albumReleaseYearsTextview.setVisibility(View.VISIBLE);
 
                     if (album.getReleaseDate() == null || album.getOriginalReleaseDate() == null) {
                         bind.albumReleaseYearsTextview.setText(getString(R.string.album_page_release_date_label, album.getReleaseDate() != null ? album.getReleaseDate().getFormattedDate() : album.getOriginalReleaseDate().getFormattedDate()));
-                    }
-
-                    if (album.getReleaseDate() != null && album.getOriginalReleaseDate() != null) {
+                    } else {
                         if (Objects.equals(album.getReleaseDate().getYear(), album.getOriginalReleaseDate().getYear()) && Objects.equals(album.getReleaseDate().getMonth(), album.getOriginalReleaseDate().getMonth()) && Objects.equals(album.getReleaseDate().getDay(), album.getOriginalReleaseDate().getDay())) {
                             bind.albumReleaseYearsTextview.setText(getString(R.string.album_page_release_date_label, album.getReleaseDate().getFormattedDate()));
                         } else {
@@ -195,14 +193,23 @@ public class AlbumPageFragment extends Fragment implements ClickCallback {
     }
 
     private void initAlbumInfoTextButton() {
-        bind.albumArtistLabel.setOnClickListener(v -> albumPageViewModel.getArtist().observe(getViewLifecycleOwner(), artist -> {
-            if (artist != null) {
-                Bundle bundle = new Bundle();
-                bundle.putParcelable(Constants.ARTIST_OBJECT, artist);
-                activity.navController.navigate(R.id.action_albumPageFragment_to_artistPageFragment, bundle);
-            } else
-                Toast.makeText(requireContext(), getString(R.string.album_error_retrieving_artist), Toast.LENGTH_SHORT).show();
-        }));
+        bind.albumArtistLabel.setOnClickListener(v -> {
+            androidx.lifecycle.LiveData<com.cappielloantonio.tempo.subsonic.models.ArtistID3> artistLive = albumPageViewModel.getArtist();
+            artistLive.observe(getViewLifecycleOwner(), new androidx.lifecycle.Observer<com.cappielloantonio.tempo.subsonic.models.ArtistID3>() {
+                @Override
+                public void onChanged(com.cappielloantonio.tempo.subsonic.models.ArtistID3 artist) {
+                    artistLive.removeObserver(this);
+                    if (!isAdded()) return;
+                    if (artist != null) {
+                        Bundle bundle = new Bundle();
+                        bundle.putParcelable(Constants.ARTIST_OBJECT, artist);
+                        activity.navController.navigate(R.id.action_albumPageFragment_to_artistPageFragment, bundle);
+                    } else {
+                        Toast.makeText(requireContext(), getString(R.string.album_error_retrieving_artist), Toast.LENGTH_SHORT).show();
+                    }
+                }
+            });
+        });
     }
 
     private void initAlbumNotes() {
@@ -240,8 +247,9 @@ public class AlbumPageFragment extends Fragment implements ClickCallback {
                 });
 
                 bind.albumPageShuffleButton.setOnClickListener(v -> {
-                    Collections.shuffle(currentAlbumSongs);
-                    MediaManager.startQueue(mediaBrowserListenableFuture, currentAlbumSongs, 0);
+                    List<Child> shuffled = new java.util.ArrayList<>(currentAlbumSongs);
+                    Collections.shuffle(shuffled);
+                    MediaManager.startQueue(mediaBrowserListenableFuture, shuffled, 0);
                     activity.setBottomSheetInPeek(true);
                 });
 

@@ -92,6 +92,7 @@ class AlbumDto : AmpacheBaseResponse() {
     @SerializedName("flag") var flag: Any? = null
     @SerializedName("rating") var rating: Any? = null
     @SerializedName("averagerating") var averageRating: Any? = null
+    @SerializedName(value = "playcount", alternate = ["play_count", "played", "plays"]) var playCount: Any? = null
     @SerializedName("genre") var genre: List<MusicAttributeDto>? = null
     @SerializedName("mbid") var mbid: String? = null
 }
@@ -129,7 +130,7 @@ class SongDto : AmpacheBaseResponse() {
     @SerializedName("flag") var flag: Any? = null
     @SerializedName("rating") var rating: Any? = null
     @SerializedName("averagerating") var averageRating: Any? = null
-    @SerializedName("playcount") var playCount: Any? = null
+    @SerializedName(value = "playcount", alternate = ["play_count", "played", "plays"]) var playCount: Any? = null
     @SerializedName("playlisttrack") var playlistTrack: Any? = null
     @SerializedName("lyrics") var lyrics: String? = null
 }

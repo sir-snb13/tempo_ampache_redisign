@@ -71,10 +71,14 @@ class MediaService : MediaLibraryService(), SessionAvailabilityListener {
     }
 
     private fun initializePlayer() {
+        val audioAttributes = AudioAttributes.Builder()
+                .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                .setUsage(C.USAGE_MEDIA)
+                .build()
         player = ExoPlayer.Builder(this)
                 .setRenderersFactory(getRenderersFactory())
                 .setMediaSourceFactory(getMediaSourceFactory())
-                .setAudioAttributes(AudioAttributes.DEFAULT, true)
+                .setAudioAttributes(audioAttributes, true)
                 .setHandleAudioBecomingNoisy(true)
                 .setWakeMode(C.WAKE_MODE_NETWORK)
                 .setLoadControl(initializeLoadControl())
@@ -85,8 +89,12 @@ class MediaService : MediaLibraryService(), SessionAvailabilityListener {
         if (GoogleApiAvailability.getInstance()
                         .isGooglePlayServicesAvailable(this) == ConnectionResult.SUCCESS
         ) {
-            castPlayer = CastPlayer(CastContext.getSharedInstance(this))
-            castPlayer.setSessionAvailabilityListener(this)
+            try {
+                castPlayer = CastPlayer(CastContext.getSharedInstance(this))
+                castPlayer.setSessionAvailabilityListener(this)
+            } catch (_: Exception) {
+                // Cast Dynamite module unavailable on this device
+            }
         }
     }
 
@@ -119,7 +127,9 @@ class MediaService : MediaLibraryService(), SessionAvailabilityListener {
 
             override fun onTracksChanged(tracks: Tracks) {
                 ReplayGainUtil.setReplayGain(player, tracks)
-                MediaManager.scrobble(player.currentMediaItem, false)
+                if (player.currentMediaItem?.mediaMetadata?.extras?.getString("type") == Constants.MEDIA_TYPE_MUSIC) {
+                    MediaManager.scrobble(player.currentMediaItem, false)
+                }
 
                 if (player.currentMediaItemIndex + 1 == player.mediaItemCount)
                     MediaManager.continuousPlay(player.currentMediaItem)
@@ -131,7 +141,7 @@ class MediaService : MediaLibraryService(), SessionAvailabilityListener {
                             player.currentMediaItem,
                             player.currentPosition
                     )
-                } else {
+                } else if (player.currentMediaItem?.mediaMetadata?.extras?.getString("type") == Constants.MEDIA_TYPE_MUSIC) {
                     MediaManager.scrobble(player.currentMediaItem, false)
                 }
             }
@@ -182,7 +192,18 @@ class MediaService : MediaLibraryService(), SessionAvailabilityListener {
 
     private fun setPlayer(oldPlayer: Player?, newPlayer: Player) {
         if (oldPlayer === newPlayer) return
-        oldPlayer?.stop()
+        if (oldPlayer != null && oldPlayer.mediaItemCount > 0) {
+            val items = (0 until oldPlayer.mediaItemCount).map { oldPlayer.getMediaItemAt(it) }
+            val currentIndex = oldPlayer.currentMediaItemIndex.coerceIn(0, items.lastIndex)
+            val currentPosition = oldPlayer.currentPosition.coerceAtLeast(0L)
+            val playWhenReady = oldPlayer.playWhenReady
+            oldPlayer.stop()
+            newPlayer.setMediaItems(items, currentIndex, currentPosition)
+            newPlayer.playWhenReady = playWhenReady
+            newPlayer.prepare()
+        } else {
+            oldPlayer?.stop()
+        }
         mediaLibrarySession.player = newPlayer
     }
 

@@ -56,7 +56,7 @@ public class CustomGlideRequest {
         if (base.contains("auth=")) {
             base = base.replaceAll("([?&])auth=[^&]*", "$1");
         }
-        return (serverId != null ? serverId : "default") + "|" + base + "|" + size;
+        return (serverId != null ? serverId : "default") + "|" + base + "|" + size + "|v2";
     }
 
     private static final class StableGlideUrl extends GlideUrl {
@@ -98,7 +98,7 @@ public class CustomGlideRequest {
                 .error(getPlaceholder(context, type))
                 .diskCacheStrategy(DEFAULT_DISK_CACHE_STRATEGY)
                 .signature(new ObjectKey(item != null ? item : 0))
-                .transform(new CenterCrop(), new RoundedCorners(getCornerRadiusPx(context)));
+                .transform(new CenterCrop());
     }
 
     @Nullable
@@ -175,6 +175,7 @@ public class CustomGlideRequest {
 
     public static class Builder {
         private final RequestManager requestManager;
+        private final RequestOptions requestOptions;
         private Object item;
 
         private Builder(Context context, String item, ResourceType type) {
@@ -191,7 +192,7 @@ public class CustomGlideRequest {
                 }
             }
 
-            requestManager.applyDefaultRequestOptions(createRequestOptions(context, normalizeCacheKey(item, size), type));
+            this.requestOptions = createRequestOptions(context, normalizeCacheKey(item, size), type);
         }
 
         public static Builder from(Context context, String item, ResourceType type) {
@@ -206,6 +207,7 @@ public class CustomGlideRequest {
         public RequestBuilder<Drawable> build() {
             return requestManager
                     .load(item)
+                    .apply(requestOptions)
                     .transition(DrawableTransitionOptions.withCrossFade());
         }
     }

@@ -35,20 +35,20 @@
         android:id="@+id/now_playing_song_lyrics_sroll_view"
         android:layout_width="0dp"
         android:layout_height="0dp"
+        android:fadingEdgeLength="48dp"
+        android:requiresFadingEdge="vertical"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintDimensionRatio="1:1"
         app:layout_constraintTop_toTopOf="parent">
 
         <TextView
             android:id="@+id/now_playing_song_lyrics_text_view"
             style="@style/BodyLarge"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent" />
+            android:layout_height="wrap_content"
+            android:paddingTop="24dp"
+            android:paddingBottom="36dp" />
     </androidx.core.widget.NestedScrollView>
 
     <Button
@@ -63,7 +63,7 @@
         android:insetBottom="0dp"
         app:cornerRadius="64dp"
         android:alpha="0.7"
-        android:visibility="visible"
+        android:visibility="gone"
         app:icon="@drawable/ic_lyrics_sync_lock"
         app:layout_constraintEnd_toEndOf="@+id/now_playing_song_lyrics_sroll_view"
         app:layout_constraintBottom_toBottomOf="@+id/now_playing_song_lyrics_sroll_view" />

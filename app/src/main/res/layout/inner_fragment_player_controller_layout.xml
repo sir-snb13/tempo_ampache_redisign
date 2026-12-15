@@ -52,7 +52,7 @@
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintTop_toTopOf="@id/player_media_extension"
             app:layout_constraintBottom_toBottomOf="@id/player_media_extension"
-            app:srcCompat="@drawable/ic_info_stream"
+            app:srcCompat="@drawable/ic_more_vert"
             app:tint="?attr/colorOnPrimaryContainer" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>
@@ -210,21 +210,16 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/exo_progress" />
 
-    <androidx.media3.ui.DefaultTimeBar
+    <com.cappielloantonio.tempo.helper.Material3TimeBar
         android:id="@id/exo_progress"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        android:layout_height="36dp"
         android:layout_marginStart="16dp"
-        android:layout_marginTop="20dp"
+        android:layout_marginTop="16dp"
         android:layout_marginEnd="16dp"
-        app:bar_height="4dp"
-        app:buffered_color="?attr/colorOnSecondaryContainer"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/player_artist_name_label"
-        app:played_color="?attr/colorPrimary"
-        app:scrubber_color="?attr/colorPrimary"
-        app:unplayed_color="?attr/colorSurfaceVariant" />
+        app:layout_constraintTop_toBottomOf="@+id/player_artist_name_label" />
 
     <TextView
         android:id="@+id/exo_duration"

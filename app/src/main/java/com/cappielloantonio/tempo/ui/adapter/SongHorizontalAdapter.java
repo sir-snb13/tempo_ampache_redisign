@@ -47,15 +47,17 @@ public class SongHorizontalAdapter extends RecyclerView.Adapter<SongHorizontalAd
         @Override
         protected FilterResults performFiltering(CharSequence constraint) {
             List<Child> filteredList = new ArrayList<>();
+            List<Child> snapshot = songsFull != null ? new ArrayList<>(songsFull) : Collections.emptyList();
 
             if (constraint == null || constraint.length() == 0) {
-                filteredList.addAll(songsFull);
+                currentFilter = "";
+                filteredList.addAll(snapshot);
             } else {
                 String filterPattern = constraint.toString().toLowerCase().trim();
                 currentFilter = filterPattern;
 
-                for (Child item : songsFull) {
-                    if (item.getTitle().toLowerCase().contains(filterPattern)) {
+                for (Child item : snapshot) {
+                    if (item != null && item.getTitle() != null && item.getTitle().toLowerCase().contains(filterPattern)) {
                         filteredList.add(item);
                     }
                 }
@@ -205,7 +207,8 @@ public class SongHorizontalAdapter extends RecyclerView.Adapter<SongHorizontalAd
                         && Objects.equals(a.getCoverArtId(), b.getCoverArtId())
                         && Objects.equals(a.getStarred(), b.getStarred())
                         && Objects.equals(a.getUserRating(), b.getUserRating())
-                        && Objects.equals(a.getDiscNumber(), b.getDiscNumber());
+                        && Objects.equals(a.getDiscNumber(), b.getDiscNumber())
+                        && Objects.equals(a.getPlayCount(), b.getPlayCount());
             }
         });
         this.songs = newSongs;
@@ -272,6 +275,9 @@ public class SongHorizontalAdapter extends RecyclerView.Adapter<SongHorizontalAd
                 break;
             case Constants.MEDIA_LEAST_RECENTLY_STARRED:
                 songs.sort(Comparator.comparing(Child::getStarred, Comparator.nullsLast(Comparator.naturalOrder())));
+                break;
+            case Constants.MEDIA_MOST_PLAYED:
+                songs.sort(Comparator.comparing(Child::getPlayCount, Comparator.nullsLast(Comparator.reverseOrder())));
                 break;
         }
 

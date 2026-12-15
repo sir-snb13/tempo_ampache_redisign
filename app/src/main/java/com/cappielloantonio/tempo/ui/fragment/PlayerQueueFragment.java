@@ -146,10 +146,15 @@ public class PlayerQueueFragment extends Fragment implements ClickCallback {
                  * Al rilascio dell'elemento chiamo il metodo clearView()
                  */
 
+                if (fromPosition == RecyclerView.NO_POSITION || toPosition == RecyclerView.NO_POSITION) {
+                    return false;
+                }
                 Collections.swap(playerSongQueueAdapter.getItems(), fromPosition, toPosition);
-                recyclerView.getAdapter().notifyItemMoved(fromPosition, toPosition);
+                if (recyclerView.getAdapter() != null) {
+                    recyclerView.getAdapter().notifyItemMoved(fromPosition, toPosition);
+                }
 
-                return false;
+                return true;
             }
 
             @Override
@@ -195,7 +200,10 @@ public class PlayerQueueFragment extends Fragment implements ClickCallback {
                     pool.remove(toPosition);
 
                     Collections.swap(playerSongQueueAdapter.getItems(), positionA, positionB);
-                    bind.playerQueueRecyclerView.getAdapter().notifyItemMoved(positionA, positionB);
+                }
+
+                if (bind.playerQueueRecyclerView.getAdapter() != null) {
+                    bind.playerQueueRecyclerView.getAdapter().notifyItemRangeChanged(startPosition, endPosition - startPosition + 1);
                 }
 
                 MediaManager.shuffle(mediaBrowserListenableFuture, playerSongQueueAdapter.getItems(), startPosition, endPosition);
@@ -207,9 +215,12 @@ public class PlayerQueueFragment extends Fragment implements ClickCallback {
         bind.playerCleanQueueButton.setOnClickListener(view -> {
             int startPosition = mediaBrowser.getCurrentMediaItemIndex() + 1;
             int endPosition = playerSongQueueAdapter.getItems().size();
-
-            MediaManager.removeRange(mediaBrowserListenableFuture, playerSongQueueAdapter.getItems(), startPosition, endPosition);
-            bind.playerQueueRecyclerView.getAdapter().notifyItemRangeRemoved(startPosition, endPosition);
+            if (startPosition >= 0 && startPosition < endPosition) {
+                MediaManager.removeRange(mediaBrowserListenableFuture, playerSongQueueAdapter.getItems(), startPosition, endPosition);
+                if (bind.playerQueueRecyclerView.getAdapter() != null) {
+                    bind.playerQueueRecyclerView.getAdapter().notifyItemRangeRemoved(startPosition, endPosition - startPosition);
+                }
+            }
         });
     }
 

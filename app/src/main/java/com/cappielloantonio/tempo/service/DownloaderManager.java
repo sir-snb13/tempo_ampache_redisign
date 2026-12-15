@@ -22,8 +22,8 @@ import com.cappielloantonio.tempo.repository.DownloadRepository;
 import com.cappielloantonio.tempo.util.DownloadUtil;
 
 import java.io.IOException;
-import java.util.HashMap;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
 
 @UnstableApi
 public class DownloaderManager {
@@ -33,13 +33,13 @@ public class DownloaderManager {
     private final DataSource.Factory dataSourceFactory;
     private final DownloadIndex downloadIndex;
 
-    private static HashMap<String, Download> downloads;
+    private static final ConcurrentHashMap<String, Download> downloads = new ConcurrentHashMap<>();
 
     public DownloaderManager(Context context, DataSource.Factory dataSourceFactory, DownloadManager downloadManager) {
         this.context = context.getApplicationContext();
         this.dataSourceFactory = dataSourceFactory;
 
-        downloads = new HashMap<>();
+        downloads.clear();
         downloadIndex = downloadManager.getDownloadIndex();
 
         loadDownloads();
@@ -57,16 +57,17 @@ public class DownloaderManager {
     }
 
     public boolean isDownloaded(String mediaId) {
+        if (mediaId == null) return false;
         @Nullable Download download = downloads.get(mediaId);
-        return download != null && download.state != Download.STATE_FAILED;
+        return download != null && download.state == Download.STATE_COMPLETED;
     }
 
     public boolean isDownloaded(MediaItem mediaItem) {
-        return isDownloaded(mediaItem.mediaId);
+        return mediaItem != null && isDownloaded(mediaItem.mediaId);
     }
 
     public boolean areDownloaded(List<MediaItem> mediaItems) {
-        return mediaItems.stream().anyMatch(this::isDownloaded);
+        return mediaItems != null && !mediaItems.isEmpty() && mediaItems.stream().allMatch(this::isDownloaded);
     }
 
     public void download(MediaItem mediaItem, com.cappielloantonio.tempo.model.Download download) {
@@ -97,7 +98,7 @@ public class DownloaderManager {
     public void removeAll() {
         DownloadService.sendRemoveAllDownloads(context, DownloaderService.class, false);
         deleteAllDatabase();
-        DownloadUtil.eraseDownloadFolder(context);
+        downloads.clear();
     }
 
     private void loadDownloads() {

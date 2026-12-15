@@ -104,7 +104,9 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     @Override
     public void onStop() {
         super.onStop();
-        activity.setBottomSheetVisibility(true);
+        if (Preferences.getToken() != null || Preferences.getPassword() != null) {
+            activity.setBottomSheetVisibility(true);
+        }
     }
 
     @Override
@@ -147,7 +149,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             if (requireContext().getExternalFilesDirs(null)[1] == null) {
                 storage.setVisible(false);
             } else {
-                storage.setSummary(Preferences.getDownloadStoragePreference() == 0 ? R.string.download_storage_internal_dialog_negative_button : R.string.download_storage_external_dialog_positive_button);
+                storage.setSummary(Preferences.getStreamingCacheStoragePreference() == 0 ? R.string.download_storage_internal_dialog_negative_button : R.string.download_storage_external_dialog_positive_button);
             }
         } catch (Exception exception) {
             storage.setVisible(false);
@@ -198,11 +200,14 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         CharSequence[] entries = locales.keySet().toArray(new CharSequence[locales.size()]);
         CharSequence[] entryValues = locales.values().toArray(new CharSequence[locales.size()]);
 
+        if (localePref == null || entryValues.length == 0) return;
+
         localePref.setEntries(entries);
         localePref.setEntryValues(entryValues);
 
         localePref.setDefaultValue(entryValues[0]);
-        localePref.setSummary(Locale.forLanguageTag(localePref.getValue()).getDisplayLanguage());
+        String currentVal = localePref.getValue() != null ? localePref.getValue() : entryValues[0].toString();
+        localePref.setSummary(Locale.forLanguageTag(currentVal).getDisplayLanguage());
 
         localePref.setOnPreferenceChangeListener((preference, newValue) -> {
             LocaleListCompat appLocale = LocaleListCompat.forLanguageTags((String) newValue);
@@ -298,16 +303,23 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     }
 
     private void getScanStatus() {
+        if (!isAdded()) return;
         settingViewModel.getScanStatus(new ScanCallback() {
             @Override
             public void onError(Exception exception) {
-                findPreference("scan_library").setSummary(exception.getMessage());
+                if (!isAdded()) return;
+                Preference pref = findPreference("scan_library");
+                if (pref != null) pref.setSummary(exception.getMessage());
             }
 
             @Override
             public void onSuccess(boolean isScanning, long count) {
-                findPreference("scan_library").setSummary("Scanning: counting " + count + " tracks");
-                if (isScanning) getScanStatus();
+                if (!isAdded()) return;
+                Preference pref = findPreference("scan_library");
+                if (pref != null) pref.setSummary("Scanning: counting " + count + " tracks");
+                if (isScanning && getView() != null) {
+                    getView().postDelayed(() -> getScanStatus(), 1500L);
+                }
             }
         });
     }
