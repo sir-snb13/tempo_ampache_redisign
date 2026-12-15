@@ -48,6 +48,11 @@ public class AlbumPageViewModel extends AndroidViewModel {
     }
 
     public LiveData<ArtistID3> getArtist() {
+        AlbumID3 current = album.getValue();
+        String artistId = current != null ? current.getArtistId() : null;
+        if (artistId != null && !artistId.trim().isEmpty()) {
+            return artistRepository.getArtist(artistId);
+        }
         return artistRepository.getArtistInfo(albumId);
     }
 

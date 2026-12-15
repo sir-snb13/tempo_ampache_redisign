@@ -343,8 +343,6 @@ public class HomeTabMusicFragment extends Fragment implements ClickCallback {
                 discoverSongAdapter.setItems(songs);
             }
         });
-
-        setSlideViewOffset(bind.discoverSongViewPager, 20, 16);
     }
 
     private void initSimilarSongView() {

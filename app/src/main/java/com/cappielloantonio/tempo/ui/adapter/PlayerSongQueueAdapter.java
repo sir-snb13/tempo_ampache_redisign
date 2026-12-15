@@ -67,7 +67,7 @@ public class PlayerSongQueueAdapter extends RecyclerView.Adapter<PlayerSongQueue
         );
 
         CustomGlideRequest.Builder
-                .from(holder.itemView.getContext(), song.getCoverArtId(), CustomGlideRequest.ResourceType.Song)
+                .fromSong(holder.itemView.getContext(), song)
                 .build()
                 .into(holder.item.queueSongCoverImageView);
 

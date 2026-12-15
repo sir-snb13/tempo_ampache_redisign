@@ -178,6 +178,9 @@ public class MainActivity extends BaseActivity {
     // BOTTOM SHEET/NAVIGATION
     private void initBottomSheet() {
         bottomSheetBehavior = BottomSheetBehavior.from(findViewById(R.id.player_bottom_sheet));
+        bottomSheetBehavior.setFitToContents(true);
+        bottomSheetBehavior.setSkipCollapsed(false);
+        bottomSheetBehavior.setDraggable(true);
         bottomSheetBehavior.addBottomSheetCallback(bottomSheetCallback);
         fragmentManager.beginTransaction().replace(R.id.player_bottom_sheet, new PlayerBottomSheetFragment(), "PlayerBottomSheet").commit();
 
@@ -212,6 +215,14 @@ public class MainActivity extends BaseActivity {
         handler.postDelayed(runnable, 100);
     }
 
+    public void collapseBottomSheet() {
+        bottomSheetBehavior.setState(BottomSheetBehavior.STATE_COLLAPSED);
+    }
+
+    public boolean isBottomSheetExpanded() {
+        return bottomSheetBehavior != null && bottomSheetBehavior.getState() == BottomSheetBehavior.STATE_EXPANDED;
+    }
+
     public void expandBottomSheet() {
         bottomSheetBehavior.setState(BottomSheetBehavior.STATE_EXPANDED);
     }
@@ -233,6 +244,7 @@ public class MainActivity extends BaseActivity {
                             resetMusicSession();
                             break;
                         case BottomSheetBehavior.STATE_COLLAPSED:
+                            bottomSheetBehavior.setDraggable(true);
                             if (playerBottomSheetFragment != null) {
                                 playerBottomSheetFragment.goBackToFirstPage();
                                 animateBottomSheet(0f);
@@ -245,9 +257,11 @@ public class MainActivity extends BaseActivity {
                                 animateBottomSheet(1f);
                             }
                             break;
+                        case BottomSheetBehavior.STATE_HALF_EXPANDED:
+                            bottomSheetBehavior.setState(BottomSheetBehavior.STATE_COLLAPSED);
+                            break;
                         case BottomSheetBehavior.STATE_SETTLING:
                         case BottomSheetBehavior.STATE_DRAGGING:
-                        case BottomSheetBehavior.STATE_HALF_EXPANDED:
                             break;
                     }
                 }
@@ -268,14 +282,16 @@ public class MainActivity extends BaseActivity {
             View header = playerBottomSheetFragment.getPlayerHeader();
             if (header != null) {
                 header.setAlpha(1.0f - headerFade);
-                header.setVisibility(headerFade > 0.99f ? View.GONE : View.VISIBLE);
+                boolean headerVisible = headerFade <= 0.99f;
+                header.setVisibility(headerVisible ? View.VISIBLE : View.INVISIBLE);
+                header.setClickable(headerVisible);
             }
 
             View body = playerBottomSheetFragment.getPlayerBody();
             if (body != null) {
                 float bodyFade = Math.max(0.0f, Math.min(1.0f, (clampedOffset - 0.04f) / 0.30f));
                 body.setAlpha(bodyFade);
-                body.setVisibility(bodyFade <= 0.01f ? View.INVISIBLE : View.VISIBLE);
+                body.setVisibility(clampedOffset <= 0.005f ? View.INVISIBLE : View.VISIBLE);
             }
         }
     }

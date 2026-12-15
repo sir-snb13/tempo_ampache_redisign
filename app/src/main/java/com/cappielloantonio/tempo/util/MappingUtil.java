@@ -34,7 +34,9 @@ public class MappingUtil {
 
     public static MediaItem mapMediaItem(Child media) {
         Uri uri = getUri(media);
-        Uri artworkUri = Uri.parse(CustomGlideRequest.createUrl(media.getCoverArtId(), Preferences.getImageSize()));
+        String effectiveCoverArtId = CustomGlideRequest.resolveSongCoverArtId(media.getCoverArtId(), media.getAlbumId());
+        String artworkUrl = CustomGlideRequest.createUrl(effectiveCoverArtId, Preferences.getImageSize());
+        Uri artworkUri = artworkUrl != null ? Uri.parse(artworkUrl) : Uri.EMPTY;
 
         Bundle bundle = new Bundle();
         bundle.putString("id", media.getId());
@@ -46,7 +48,7 @@ public class MappingUtil {
         bundle.putInt("track", media.getTrack() != null ? media.getTrack() : 0);
         bundle.putInt("year", media.getYear() != null ? media.getYear() : 0);
         bundle.putString("genre", media.getGenre());
-        bundle.putString("coverArtId", media.getCoverArtId());
+        bundle.putString("coverArtId", effectiveCoverArtId);
         bundle.putLong("size", media.getSize() != null ? media.getSize() : 0);
         bundle.putString("contentType", media.getContentType());
         bundle.putString("suffix", media.getSuffix());

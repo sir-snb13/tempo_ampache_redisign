@@ -246,17 +246,17 @@ object Preferences {
 
     @JvmStatic
     fun getImageCacheSize(): Int {
-        return App.getInstance().preferences.getString(IMAGE_CACHE_SIZE, "500")!!.toInt()
+        return App.getInstance().preferences.getString(IMAGE_CACHE_SIZE, "120")!!.toInt()
     }
 
     @JvmStatic
     fun getImageSize(): Int {
-        return App.getInstance().preferences.getString(IMAGE_SIZE, "-1")!!.toInt()
+        return App.getInstance().preferences.getString(IMAGE_SIZE, "600")!!.toInt()
     }
 
     @JvmStatic
     fun getStreamingCacheSize(): Long {
-        return App.getInstance().preferences.getString(STREAMING_CACHE_SIZE, "256")!!.toLong()
+        return App.getInstance().preferences.getString(STREAMING_CACHE_SIZE, "128")!!.toLong()
     }
 
     @JvmStatic

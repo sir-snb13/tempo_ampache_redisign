@@ -12,6 +12,7 @@ import com.bumptech.glide.Glide;
 import com.bumptech.glide.RequestBuilder;
 import com.bumptech.glide.RequestManager;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
+import com.bumptech.glide.load.model.GlideUrl;
 import com.bumptech.glide.load.resource.bitmap.CenterCrop;
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners;
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions;
@@ -30,7 +31,47 @@ public class CustomGlideRequest {
 
     public static final int CORNER_RADIUS = Preferences.isCornerRoundingEnabled() ? Preferences.getRoundedCornerSize() : 1;
 
-    public static final DiskCacheStrategy DEFAULT_DISK_CACHE_STRATEGY = DiskCacheStrategy.ALL;
+    public static final DiskCacheStrategy DEFAULT_DISK_CACHE_STRATEGY = DiskCacheStrategy.RESOURCE;
+
+    /**
+     * Reuses the parent album's coverArtId for tracks on Subsonic/Navidrome (mf-* -> al-<albumId>)
+     * so all tracks in an album share ONE single cached cover image instead of downloading/caching N copies.
+     */
+    @Nullable
+    public static String resolveSongCoverArtId(@Nullable String coverArtId, @Nullable String albumId) {
+        if (albumId != null && !albumId.trim().isEmpty()) {
+            if (!App.getSubsonicClientInstance(false).isAmpache()) {
+                if (coverArtId == null || coverArtId.trim().isEmpty() || coverArtId.startsWith("mf-")) {
+                    return "al-" + albumId;
+                }
+            }
+        }
+        return coverArtId;
+    }
+
+    private static String normalizeCacheKey(@Nullable String item, int size) {
+        String serverId = Preferences.getServerId();
+        String base = item != null ? item : "";
+        // Strip rotating auth/token query params if item is an Ampache URL
+        if (base.contains("auth=")) {
+            base = base.replaceAll("([?&])auth=[^&]*", "$1");
+        }
+        return (serverId != null ? serverId : "default") + "|" + base + "|" + size;
+    }
+
+    private static final class StableGlideUrl extends GlideUrl {
+        private final String stableKey;
+
+        StableGlideUrl(String url, String stableKey) {
+            super(url);
+            this.stableKey = stableKey;
+        }
+
+        @Override
+        public String getCacheKey() {
+            return stableKey;
+        }
+    }
 
     public enum ResourceType {
         Unknown,
@@ -138,16 +179,28 @@ public class CustomGlideRequest {
 
         private Builder(Context context, String item, ResourceType type) {
             this.requestManager = Glide.with(context);
-
-            if (item != null && !Preferences.isDataSavingMode()) {
-                this.item = createUrl(item, Preferences.getImageSize());
+            int size = Preferences.getImageSize();
+            if (size <= 0) {
+                size = 600;
             }
 
-            requestManager.applyDefaultRequestOptions(createRequestOptions(context, item, type));
+            if (item != null && !Preferences.isDataSavingMode()) {
+                String url = createUrl(item, size);
+                if (url != null && !url.trim().isEmpty()) {
+                    this.item = new StableGlideUrl(url, normalizeCacheKey(item, size));
+                }
+            }
+
+            requestManager.applyDefaultRequestOptions(createRequestOptions(context, normalizeCacheKey(item, size), type));
         }
 
         public static Builder from(Context context, String item, ResourceType type) {
             return new Builder(context, item, type);
+        }
+
+        public static Builder fromSong(Context context, @Nullable com.cappielloantonio.tempo.subsonic.models.Child song) {
+            String coverId = song != null ? resolveSongCoverArtId(song.getCoverArtId(), song.getAlbumId()) : null;
+            return new Builder(context, coverId, ResourceType.Song);
         }
 
         public RequestBuilder<Drawable> build() {

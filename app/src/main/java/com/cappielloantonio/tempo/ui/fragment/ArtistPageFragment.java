@@ -56,6 +56,11 @@ public class ArtistPageFragment extends Fragment implements ClickCallback {
     private AlbumCatalogueAdapter albumCatalogueAdapter;
     private ArtistCatalogueAdapter artistCatalogueAdapter;
 
+    private List<AlbumID3> allArtistAlbums = Collections.emptyList();
+    private int displayedAlbumCount = 0;
+    private boolean isAppendingAlbums = false;
+    private static final int ALBUM_PAGE_SIZE = 12;
+
     private ListenableFuture<MediaBrowser> mediaBrowserListenableFuture;
 
     @Override
@@ -112,18 +117,17 @@ public class ArtistPageFragment extends Fragment implements ClickCallback {
         if (activity.getSupportActionBar() != null)
             activity.getSupportActionBar().setDisplayHomeAsUpEnabled(true);
 
-        bind.collapsingToolbar.setTitle(artistPageViewModel.getArtist().getName());
+        String artistName = artistPageViewModel.getArtist() != null ? artistPageViewModel.getArtist().getName() : "";
+        bind.animToolbar.setTitle(artistName);
+        bind.artistNameLabel.setText(artistName);
         bind.animToolbar.setNavigationOnClickListener(v -> activity.navController.navigateUp());
-        bind.collapsingToolbar.setExpandedTitleColor(getResources().getColor(R.color.white, null));
 
-        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(bind.animToolbar, (v, windowInsets) -> {
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(bind.appBarLayout, (v, windowInsets) -> {
             androidx.core.graphics.Insets bars = windowInsets.getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars());
-            ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
-            lp.topMargin = bars.top;
-            v.setLayoutParams(lp);
+            v.setPadding(v.getPaddingLeft(), bars.top, v.getPaddingRight(), v.getPaddingBottom());
             return windowInsets;
         });
-        androidx.core.view.ViewCompat.requestApplyInsets(bind.animToolbar);
+        androidx.core.view.ViewCompat.requestApplyInsets(bind.appBarLayout);
     }
 
     private void initArtistInfo() {
@@ -232,18 +236,47 @@ public class ArtistPageFragment extends Fragment implements ClickCallback {
     private void initAlbumsView() {
         bind.albumsRecyclerView.setLayoutManager(new GridLayoutManager(requireContext(), 2));
         bind.albumsRecyclerView.addItemDecoration(new GridItemDecoration(2, 20, false));
-        bind.albumsRecyclerView.setHasFixedSize(true);
+        bind.albumsRecyclerView.setHasFixedSize(false);
+        bind.albumsRecyclerView.setNestedScrollingEnabled(false);
+        bind.albumsRecyclerView.setItemAnimator(null);
 
         albumCatalogueAdapter = new AlbumCatalogueAdapter(this, false);
         bind.albumsRecyclerView.setAdapter(albumCatalogueAdapter);
 
+        bind.fragmentArtistPageNestedScrollView.setOnScrollChangeListener(
+                (androidx.core.widget.NestedScrollView.OnScrollChangeListener) (v, scrollX, scrollY, oldScrollX, oldScrollY) -> {
+                    if (isAppendingAlbums || displayedAlbumCount >= allArtistAlbums.size() || v.getChildCount() == 0) {
+                        return;
+                    }
+                    int contentHeight = v.getChildAt(0).getMeasuredHeight();
+                    int remaining = contentHeight - v.getMeasuredHeight() - scrollY;
+                    if (remaining <= 900) {
+                        isAppendingAlbums = true;
+                        int nextCount = Math.min(displayedAlbumCount + ALBUM_PAGE_SIZE, allArtistAlbums.size());
+                        displayedAlbumCount = nextCount;
+                        final List<AlbumID3> nextSlice = new ArrayList<>(allArtistAlbums.subList(0, displayedAlbumCount));
+                        v.post(() -> {
+                            if (bind != null && albumCatalogueAdapter != null) {
+                                albumCatalogueAdapter.setItems(nextSlice);
+                            }
+                            isAppendingAlbums = false;
+                        });
+                    }
+                }
+        );
+
         artistPageViewModel.getAlbumList().observe(getViewLifecycleOwner(), albums -> {
             if (albums == null) {
+                allArtistAlbums = Collections.emptyList();
+                displayedAlbumCount = 0;
                 if (bind != null) bind.artistPageAlbumsSector.setVisibility(View.GONE);
             } else {
                 if (bind != null)
                     bind.artistPageAlbumsSector.setVisibility(!albums.isEmpty() ? View.VISIBLE : View.GONE);
-                albumCatalogueAdapter.setItems(albums);
+                allArtistAlbums = new ArrayList<>(albums);
+                displayedAlbumCount = Math.min(ALBUM_PAGE_SIZE, allArtistAlbums.size());
+                isAppendingAlbums = false;
+                albumCatalogueAdapter.setItems(new ArrayList<>(allArtistAlbums.subList(0, displayedAlbumCount)));
 
                 ArtistID3 currentArtist = artistPageViewModel.getArtist();
                 if (currentArtist != null) {
@@ -270,7 +303,9 @@ public class ArtistPageFragment extends Fragment implements ClickCallback {
     private void initSimilarArtistsView() {
         bind.similarArtistsRecyclerView.setLayoutManager(new GridLayoutManager(requireContext(), 2));
         bind.similarArtistsRecyclerView.addItemDecoration(new GridItemDecoration(2, 20, false));
-        bind.similarArtistsRecyclerView.setHasFixedSize(true);
+        bind.similarArtistsRecyclerView.setHasFixedSize(false);
+        bind.similarArtistsRecyclerView.setNestedScrollingEnabled(false);
+        bind.similarArtistsRecyclerView.setItemAnimator(null);
 
         artistCatalogueAdapter = new ArtistCatalogueAdapter(this);
         bind.similarArtistsRecyclerView.setAdapter(artistCatalogueAdapter);

@@ -148,21 +148,6 @@ public class PlayerBottomSheetViewModel extends AndroidViewModel {
         lyricsListLiveData.postValue(null);
         lyricsLiveData.postValue(null);
 
-        if (OpenSubsonicExtensionsUtil.isSongLyricsExtensionAvailable()) {
-            openRepository.getLyricsBySongId(mediaId).observe(owner, list -> {
-                if (!mediaId.equals(currentLyricsMediaId)) return;
-                if (list != null && list.getStructuredLyrics() != null && !list.getStructuredLyrics().isEmpty()) {
-                    lyricsListLiveData.postValue(list);
-                } else {
-                    fetchFromLrcLibOrServer(owner, media, mediaId);
-                }
-            });
-        } else {
-            fetchFromLrcLibOrServer(owner, media, mediaId);
-        }
-    }
-
-    private void fetchFromLrcLibOrServer(LifecycleOwner owner, Child media, String mediaId) {
         LrcLibClient.fetchLyrics(media, (syncedLyricsList, plainLyrics) -> {
             if (!mediaId.equals(currentLyricsMediaId)) return;
             if (syncedLyricsList != null) {
@@ -171,11 +156,6 @@ public class PlayerBottomSheetViewModel extends AndroidViewModel {
             } else if (plainLyrics != null && !plainLyrics.trim().isEmpty()) {
                 lyricsListLiveData.postValue(null);
                 lyricsLiveData.postValue(plainLyrics);
-            } else {
-                songRepository.getSongLyrics(media).observe(owner, serverLyrics -> {
-                    if (!mediaId.equals(currentLyricsMediaId)) return;
-                    lyricsLiveData.postValue(serverLyrics);
-                });
             }
         });
     }

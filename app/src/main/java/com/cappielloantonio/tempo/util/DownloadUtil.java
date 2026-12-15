@@ -172,23 +172,61 @@ public final class DownloadUtil {
 
     private static synchronized File getStreamingCacheDirectory(Context context) {
         if (streamingCacheDirectory == null) {
+            cleanupLegacyStreamingCache(context);
+
             if (Preferences.getStreamingCacheStoragePreference() == 0) {
-                streamingCacheDirectory = context.getExternalFilesDirs(null)[0];
+                streamingCacheDirectory = context.getCacheDir();
                 if (streamingCacheDirectory == null) {
-                    streamingCacheDirectory = context.getFilesDir();
+                    streamingCacheDirectory = context.getExternalCacheDir();
                 }
             } else {
                 try {
-                    streamingCacheDirectory = context.getExternalFilesDirs(null)[1];
+                    File[] externalCaches = context.getExternalCacheDirs();
+                    if (externalCaches != null && externalCaches.length > 1 && externalCaches[1] != null) {
+                        streamingCacheDirectory = externalCaches[1];
+                    } else {
+                        streamingCacheDirectory = context.getCacheDir();
+                        Preferences.setStreamingCacheStoragePreference(0);
+                    }
                 } catch (Exception exception) {
-                    streamingCacheDirectory = context.getExternalFilesDirs(null)[0];
+                    streamingCacheDirectory = context.getCacheDir();
                     Preferences.setStreamingCacheStoragePreference(0);
                 }
-
             }
         }
 
         return streamingCacheDirectory;
+    }
+
+    private static void cleanupLegacyStreamingCache(Context context) {
+        Executors.newSingleThreadExecutor().execute(() -> {
+            try {
+                File[] dirs = context.getExternalFilesDirs(null);
+                if (dirs != null) {
+                    for (File d : dirs) {
+                        if (d != null) {
+                            deleteRecursive(new File(d, STREAMING_CACHE_CONTENT_DIRECTORY));
+                        }
+                    }
+                }
+                deleteRecursive(new File(context.getFilesDir(), STREAMING_CACHE_CONTENT_DIRECTORY));
+            } catch (Exception ignored) {
+            }
+        });
+    }
+
+    private static void deleteRecursive(File file) {
+        if (file == null || !file.exists()) return;
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children != null) {
+                for (File child : children) {
+                    deleteRecursive(child);
+                }
+            }
+        }
+        //noinspection ResultOfMethodCallIgnored
+        file.delete();
     }
 
     private static synchronized File getDownloadDirectory(Context context) {

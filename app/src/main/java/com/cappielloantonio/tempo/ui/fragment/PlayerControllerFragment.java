@@ -353,11 +353,37 @@ public class PlayerControllerFragment extends Fragment {
     private void initCoverLyricsSlideView() {
         playerMediaCoverViewPager.setOrientation(ViewPager2.ORIENTATION_HORIZONTAL);
         playerMediaCoverViewPager.setAdapter(new PlayerControllerHorizontalPager(this));
+        playerMediaCoverViewPager.setOffscreenPageLimit(1);
+        playerMediaCoverViewPager.setUserInputEnabled(true);
+
+        TextView tabTrack = bind.getRoot().findViewById(R.id.player_tab_track);
+        TextView tabLyrics = bind.getRoot().findViewById(R.id.player_tab_lyrics);
+
+        Runnable updateTabs = () -> {
+            if (tabTrack == null || tabLyrics == null || getContext() == null) return;
+            boolean isLyrics = playerMediaCoverViewPager.getCurrentItem() == 1;
+            int activeText = com.google.android.material.color.MaterialColors.getColor(tabTrack, com.google.android.material.R.attr.colorOnSecondaryContainer);
+            int inactiveText = com.google.android.material.color.MaterialColors.getColor(tabTrack, com.google.android.material.R.attr.colorOnSurfaceVariant);
+
+            tabTrack.setBackgroundResource(isLyrics ? 0 : R.drawable.bg_m3_tab_pill);
+            tabTrack.setTextColor(isLyrics ? inactiveText : activeText);
+            tabLyrics.setBackgroundResource(isLyrics ? R.drawable.bg_m3_tab_pill : 0);
+            tabLyrics.setTextColor(isLyrics ? activeText : inactiveText);
+        };
+
+        if (tabTrack != null) {
+            tabTrack.setOnClickListener(v -> playerMediaCoverViewPager.setCurrentItem(0, true));
+        }
+        if (tabLyrics != null) {
+            tabLyrics.setOnClickListener(v -> playerMediaCoverViewPager.setCurrentItem(1, true));
+        }
+        updateTabs.run();
 
         playerMediaCoverViewPager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
             @Override
             public void onPageSelected(int position) {
                 super.onPageSelected(position);
+                updateTabs.run();
 
                 PlayerBottomSheetFragment playerBottomSheetFragment = (PlayerBottomSheetFragment) requireActivity().getSupportFragmentManager().findFragmentByTag("PlayerBottomSheet");
 

@@ -99,7 +99,7 @@ public class PlayerBottomSheetFragment extends Fragment {
         bind.playerHeaderLayout.getRoot().setBackgroundResource(R.drawable.bg_glass_mini_player);
         bind.playerHeaderLayout.getRoot().setClipToOutline(true);
 
-        // Start collapsed with player body hidden so library content shines behind floating glass dock & mini-player
+        // Start collapsed with player body INVISIBLE (never GONE, to avoid requestLayout() aborting BottomSheet drags)
         bind.playerBodyLayout.getRoot().setAlpha(0f);
         bind.playerBodyLayout.getRoot().setVisibility(View.INVISIBLE);
 
@@ -119,12 +119,88 @@ public class PlayerBottomSheetFragment extends Fragment {
     }
 
     private void customizeBottomSheetAction() {
-        bind.playerHeaderLayout.getRoot().setOnClickListener(view -> ((MainActivity) requireActivity()).expandBottomSheet());
+        View header = bind.playerHeaderLayout.getRoot();
+        header.setOnClickListener(view -> ((MainActivity) requireActivity()).expandBottomSheet());
+        header.setOnTouchListener(new View.OnTouchListener() {
+            private float downY = 0f;
+            private float downX = 0f;
+
+            @Override
+            public boolean onTouch(View v, android.view.MotionEvent e) {
+                if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+                    downY = e.getRawY();
+                    downX = e.getRawX();
+                } else if (e.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
+                    float dy = e.getRawY() - downY;
+                    float dx = Math.abs(e.getRawX() - downX);
+                    if (dy < -60f && Math.abs(dy) > dx && getActivity() instanceof MainActivity) {
+                        ((MainActivity) getActivity()).expandBottomSheet();
+                    }
+                }
+                return false;
+            }
+        });
     }
 
     private void initViewPager() {
-        bind.playerBodyLayout.playerBodyBottomSheetViewPager.setOrientation(ViewPager2.ORIENTATION_VERTICAL);
-        bind.playerBodyLayout.playerBodyBottomSheetViewPager.setAdapter(new PlayerControllerVerticalPager(this));
+        ViewPager2 pager = bind.playerBodyLayout.playerBodyBottomSheetViewPager;
+        pager.setOrientation(ViewPager2.ORIENTATION_VERTICAL);
+        pager.setAdapter(new PlayerControllerVerticalPager(this));
+
+        View internalChild = pager.getChildAt(0);
+        if (internalChild instanceof androidx.recyclerview.widget.RecyclerView) {
+            androidx.recyclerview.widget.RecyclerView rv = (androidx.recyclerview.widget.RecyclerView) internalChild;
+            rv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+            rv.addOnItemTouchListener(new androidx.recyclerview.widget.RecyclerView.SimpleOnItemTouchListener() {
+                private float downX = 0f;
+                private float downY = 0f;
+                private boolean trackingDownward = false;
+
+                @Override
+                public boolean onInterceptTouchEvent(@NonNull androidx.recyclerview.widget.RecyclerView view, @NonNull android.view.MotionEvent e) {
+                    int action = e.getActionMasked();
+                    if (action == android.view.MotionEvent.ACTION_DOWN) {
+                        downX = e.getRawX();
+                        downY = e.getRawY();
+                        trackingDownward = (pager.getCurrentItem() == 0);
+                    } else if (action == android.view.MotionEvent.ACTION_MOVE && trackingDownward) {
+                        float dy = e.getRawY() - downY;
+                        float dx = Math.abs(e.getRawX() - downX);
+                        if (dy > 24f && dy > dx * 1.2f) {
+                            android.view.ViewParent p = view.getParent();
+                            while (p != null) {
+                                p.requestDisallowInterceptTouchEvent(false);
+                                p = p.getParent();
+                            }
+                        }
+                    } else if (action == android.view.MotionEvent.ACTION_UP && trackingDownward) {
+                        float dy = e.getRawY() - downY;
+                        float dx = Math.abs(e.getRawX() - downX);
+                        trackingDownward = false;
+                        if (dy > 110f && dy > dx * 1.2f && getActivity() instanceof MainActivity) {
+                            MainActivity act = (MainActivity) getActivity();
+                            if (act.isBottomSheetExpanded()) {
+                                act.collapseBottomSheet();
+                            }
+                        }
+                    } else if (action == android.view.MotionEvent.ACTION_CANCEL) {
+                        trackingDownward = false;
+                    }
+                    return false;
+                }
+            });
+        }
+
+        pager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
+            @Override
+            public void onPageSelected(int position) {
+                super.onPageSelected(position);
+                if (getActivity() instanceof MainActivity) {
+                    // Only allow BottomSheet collapse drag on page 0; on Queue page (1), swiping down returns to page 0
+                    ((MainActivity) getActivity()).setBottomSheetDraggableState(position == 0);
+                }
+            }
+        });
     }
 
     private void initializeMediaBrowser() {

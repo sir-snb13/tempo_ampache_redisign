@@ -3,11 +3,11 @@ package com.cappielloantonio.tempo.ui.adapter;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
-import android.view.animation.AccelerateDecelerateInterpolator;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.bumptech.glide.load.resource.bitmap.CenterCrop;
 import com.cappielloantonio.tempo.databinding.ItemHomeDiscoverSongBinding;
 import com.cappielloantonio.tempo.glide.CustomGlideRequest;
 import com.cappielloantonio.tempo.interfaces.ClickCallback;
@@ -43,15 +43,10 @@ public class DiscoverSongAdapter extends RecyclerView.Adapter<DiscoverSongAdapte
         holder.item.albumDiscoverSongLabel.setText(song.getAlbum());
 
         CustomGlideRequest.Builder
-                .from(holder.itemView.getContext(), song.getCoverArtId(), CustomGlideRequest.ResourceType.Song)
+                .fromSong(holder.itemView.getContext(), song)
                 .build()
+                .transform(new CenterCrop())
                 .into(holder.item.discoverSongCoverImageView);
-    }
-
-    @Override
-    public void onViewAttachedToWindow(@NonNull ViewHolder holder) {
-        super.onViewAttachedToWindow(holder);
-        startAnimation(holder);
     }
 
     @Override
@@ -82,15 +77,5 @@ public class DiscoverSongAdapter extends RecyclerView.Adapter<DiscoverSongAdapte
 
             click.onMediaClick(bundle);
         }
-    }
-
-    private void startAnimation(ViewHolder holder) {
-        holder.item.discoverSongCoverImageView.animate()
-                .setDuration(20000)
-                .setStartDelay(10)
-                .setInterpolator(new AccelerateDecelerateInterpolator())
-                .scaleX(1.4f)
-                .scaleY(1.4f)
-                .start();
     }
 }
